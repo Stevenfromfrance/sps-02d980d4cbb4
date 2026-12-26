@@ -7,23 +7,23 @@
   "categories": [
     {
       "id": "amortisseurs-avant",
-      "name": "Amortisseurs avant",
-      "blurb": "Fourches et suspensions avant, classiques ou inversées, pour scooters et motos."
+      "name": "Fourches",
+      "blurb": "Fourches hydrauliques et inversées CNC pour scooters 50cc."
     },
     {
       "id": "amortisseurs-arriere",
       "name": "Amortisseurs arrière",
-      "blurb": "Amortisseurs arrière et centraux, réglables, à azote ou à ressort."
+      "blurb": "Amortisseurs arrière et centraux, réglables, à azote ou hydrauliques."
     },
     {
       "id": "etriers",
       "name": "Étriers de frein",
-      "blurb": "Étriers sport et piste, entraxes 40, 84 et 100 mm, et fiches dont l’entraxe reste à mesurer. Les 40 mm sont classés pour les motos à fixation axiale."
+      "blurb": "Étriers CNC radiaux et axiaux, entraxes 40, 82, 84 et 100 mm."
     },
     {
       "id": "maitres-cylindres",
       "name": "Maîtres-cylindres",
-      "blurb": "Pompes de frein axiales ou radiales, levier et garde réglables."
+      "blurb": "Pompes de frein axiales ou radiales CNC, levier et garde réglables."
     },
     {
       "id": "durites",
@@ -33,17 +33,17 @@
     {
       "id": "jantes",
       "name": "Jantes",
-      "blurb": "Jantes forgées 10, 12 et 14 pouces, série moyeu avant Jiaye."
+      "blurb": "Jantes forgées CNC 10, 12 et 14 pouces en alliage d’aluminium."
     },
     {
       "id": "tes-colonnes",
-      "name": "Tés et colonnes",
-      "blurb": "Tés, colonnes de direction et roulements de direction, relevés sur Alibaba."
+      "name": "Tés de fourche",
+      "blurb": "Tés de fourche CNC, colonnes et roulements de direction."
     },
     {
       "id": "disques",
       "name": "Disques de frein",
-      "blurb": "Disques avant relevés sur la boutique Alibaba du fournisseur."
+      "blurb": "Disques de frein avant ventilés et flottants pour scooters 50cc."
     }
   ],
   "brands": [

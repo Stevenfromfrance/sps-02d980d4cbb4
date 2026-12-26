@@ -745,22 +745,111 @@ function bindListing(rerender) {
   markSelectedCards();
 }
 
+const NAV_GROUPS = [
+  {
+    id: "partie-cycle",
+    label: "Partie cycle",
+    catIds: ["amortisseurs-avant", "amortisseurs-arriere", "jantes", "tes-colonnes"],
+  },
+  {
+    id: "freinage",
+    label: "Freinage",
+    catIds: ["etriers", "maitres-cylindres", "durites", "disques"],
+  },
+];
+
+let navDropdownListenersBound = false;
+
+function closeNavDropdowns() {
+  catnav.querySelectorAll(".nav-dropdown.open").forEach((el) => {
+    el.classList.remove("open");
+    el.querySelector(".nav-trigger")?.setAttribute("aria-expanded", "false");
+  });
+}
+
+function bindNavDropdownEvents() {
+  if (navDropdownListenersBound) return;
+  navDropdownListenersBound = true;
+  catnav.addEventListener("click", (e) => {
+    const trigger = e.target.closest(".nav-trigger");
+    if (trigger) {
+      e.preventDefault();
+      const dd = trigger.closest(".nav-dropdown");
+      const willOpen = !dd.classList.contains("open");
+      closeNavDropdowns();
+      if (willOpen) {
+        dd.classList.add("open");
+        trigger.setAttribute("aria-expanded", "true");
+      }
+      return;
+    }
+    if (e.target.closest(".nav-menu a")) {
+      closeNavDropdowns();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".nav-dropdown")) closeNavDropdowns();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeNavDropdowns();
+  });
+}
+
 function fillChrome() {
   vehicleSelect.innerHTML =
     `<option value="tous">Tous les scooters</option>` +
     clientVehicles()
       .map((v) => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)}</option>`)
       .join("");
+
+  const catById = new Map(state.data.categories.map((c) => [c.id, c]));
+  const counts = {};
+  state.data.products.forEach((p) => {
+    counts[p.category] = (counts[p.category] || 0) + 1;
+  });
+
+  const chevron = `<svg class="nav-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+
+  const renderGroup = (group) => {
+    const items = group.catIds
+      .map((id) => catById.get(id))
+      .filter(Boolean)
+      .map((c) => {
+        const n = counts[c.id] || 0;
+        const thumb = categoryThumb(c.id);
+        const sub = CATEGORY_COPY[c.id] || c.blurb || "";
+        return `
+          <a href="#/categorie/${escapeHtml(c.id)}" class="nav-sublink" data-nav="categorie" data-id="${escapeHtml(c.id)}" data-group="${escapeHtml(group.id)}">
+            <span class="nav-subthumb">${thumb ? `<img src="${escapeHtml(thumb.src)}" alt="" loading="lazy" decoding="async" />` : ""}</span>
+            <span class="nav-subtext">
+              <strong>${escapeHtml(c.name)}</strong>
+              <small>${escapeHtml(sub)}</small>
+            </span>
+            <span class="nav-subcount">${n}</span>
+          </a>`;
+      })
+      .join("");
+    return `
+      <div class="nav-dropdown" data-group="${escapeHtml(group.id)}">
+        <button type="button" class="nav-trigger" aria-haspopup="true" aria-expanded="false" data-nav-group="${escapeHtml(group.id)}">
+          <span>${escapeHtml(group.label)}</span>${chevron}
+        </button>
+        <div class="nav-menu" role="menu" aria-label="${escapeHtml(group.label)}">
+          ${items}
+        </div>
+      </div>`;
+  };
+
   const occAvail = (state.occasion?.items || []).filter((i) => i.status !== "vendu").length;
   catnav.innerHTML = [
     `<a href="#/produits" data-nav="produits">Tout le catalogue</a>`,
-    ...state.data.categories.map(
-      (c) => `<a href="#/categorie/${c.id}" data-nav="categorie" data-id="${escapeHtml(c.id)}">${escapeHtml(c.name)}</a>`
-    ),
+    ...NAV_GROUPS.map(renderGroup),
     `<a href="#/vehicules" data-nav="vehicules">Nos scooters</a>`,
     `<a href="#/occasion-guyane" data-nav="occasion" class="nav-occasion">Occasion Guyane 973${occAvail ? ` <em>${occAvail}</em>` : ""}</a>`,
     `<a href="#/tri/retenue" data-nav="tri" data-admin-only>Tri interne</a>`,
   ].join("");
+
+  bindNavDropdownEvents();
 }
 
 function syncChrome() {
@@ -768,11 +857,17 @@ function syncChrome() {
   vehicleSelect.value = activeGroup ? activeGroup.id : state.vehicle;
   const hash = location.hash.replace(/^#/, "") || "/";
   const parts = hash.split("/").filter(Boolean);
-  catnav.querySelectorAll("a").forEach((link) => link.classList.remove("active"));
+  closeNavDropdowns();
+  catnav.querySelectorAll("a, .nav-trigger").forEach((el) => el.classList.remove("active"));
   if (!parts.length) return;
   if (parts[0] === "produits") catnav.querySelector('[data-nav="produits"]')?.classList.add("active");
   if (parts[0] === "categorie" && parts[1]) {
-    catnav.querySelector(`[data-nav="categorie"][data-id="${parts[1]}"]`)?.classList.add("active");
+    const sub = catnav.querySelector(`[data-nav="categorie"][data-id="${parts[1]}"]`);
+    if (sub) {
+      sub.classList.add("active");
+      const grp = sub.dataset.group;
+      if (grp) catnav.querySelector(`.nav-trigger[data-nav-group="${grp}"]`)?.classList.add("active");
+    }
   }
   if (parts[0] === "vehicules" || parts[0] === "vehicule") catnav.querySelector('[data-nav="vehicules"]')?.classList.add("active");
   if (parts[0] === "occasion-guyane") catnav.querySelector('[data-nav="occasion"]')?.classList.add("active");
@@ -2661,8 +2756,8 @@ function route() {
 
 async function boot() {
   const [res, occRes] = await Promise.all([
-    fetch("data/products.json?v=65"),
-    fetch("data/occasion_guyane.json?v=65").catch(() => null),
+    fetch("data/products.json?v=66"),
+    fetch("data/occasion_guyane.json?v=66").catch(() => null),
   ]);
   state.data = await res.json();
   if (occRes && occRes.ok) {
