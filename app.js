@@ -206,7 +206,10 @@ function matches(product) {
 }
 
 function priceValue(product) {
-  const headline = product.price?.headline || "";
+  if (typeof product.price?.retailEur === "number" && Number.isFinite(product.price.retailEur)) {
+    return product.price.retailEur;
+  }
+  const headline = (product.price?.headline || "").replace(/[\s\u00a0\u202f]/g, "");
   const match = headline.replace(",", ".").match(/(\d+(?:\.\d+)?)/);
   return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
 }
@@ -1304,19 +1307,14 @@ function renderVehicle(id) {
 }
 
 function priceBlock(price) {
-  const tiers = (price.tiers || [])
-    .map((t) => `<tr><td>${escapeHtml(t.qty)}</td><td>${escapeHtml(t.label)}</td><td>${escapeHtml(t.price)}</td></tr>`)
-    .join("");
+  const isRetail = price.status === "retail" && typeof price.retailEur === "number";
   return `
     <div class="price-box">
-      <strong>${escapeHtml(price.headline)}</strong>
+      <div class="price-box-head">
+        <strong>${escapeHtml(price.headline)}</strong>
+        ${isRetail ? `<span class="price-ttc-badge">TTC</span>` : ""}
+      </div>
       <p class="note">${escapeHtml(price.note)}</p>
-      ${price.moq ? `<p>Quantité minimale indiquée : <strong>${price.moq}</strong> ${price.moq > 1 ? "pièces" : "pièce"}.</p>` : ""}
-      ${
-        tiers
-          ? `<table class="tiers"><thead><tr><th>Palier</th><th>Volume</th><th>Prix</th></tr></thead><tbody>${tiers}</tbody></table>`
-          : ""
-      }
     </div>
   `;
 }
