@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0a0a0b" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>SavagePartsShop — Pièces châssis &amp; freinage 50cc</title>
+  <link rel="icon" type="image/png" href="img/favicon.png" />
+  <meta name="description" content="SavagePartsShop — Catalogue spécialisé suspensions, freinage et jantes pour Yamaha Aerox, MBK Nitro, Jog R/RR, Mach G, Booster, Stunt et Slider." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=63" />
+</head>
+<body>
+  <a class="skip-link" href="#app">Aller au contenu</a>
+
+  <header class="site-header">
+    <div class="utility-bar">
+      <div class="utility-inner">
+        <div class="utility-info">
+          <span>Spécialiste châssis &amp; freinage 50cc</span>
+          <i aria-hidden="true"></i>
+          <span>Cotes vérifiées par modèle</span>
+          <i aria-hidden="true"></i>
+          <span>Garantie 1 an suspensions</span>
+        </div>
+        <div class="header-tools" role="group" aria-label="Outils d’édition du catalogue">
+          <button type="button" class="select-toggle" id="select-toggle" aria-pressed="false">Sélection</button>
+          <button type="button" class="select-toggle" id="photo-toggle" aria-pressed="false">Photos</button>
+        </div>
+      </div>
+    </div>
+    <div class="topbar">
+      <a class="brand" href="#/" aria-label="SavagePartsShop — Accueil du catalogue">
+        <img
+          class="brand-logo-main"
+          src="img/logo-savagepartsshop.png"
+          alt="SavagePartsShop"
+          width="520"
+          height="164"
+          decoding="async"
+          fetchpriority="high"
+        />
+      </a>
+      <form class="search" role="search" id="search-form">
+        <label class="sr-only" for="search">Rechercher une pièce</label>
+        <span class="search-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <input id="search" name="q" type="search" placeholder="Rechercher une référence, marque, scooter…" autocomplete="off" spellcheck="false" />
+        <button type="submit">Rechercher</button>
+      </form>
+      <div class="vehicle-picker">
+        <label class="sr-only" for="vehicle-select">Choisir un scooter</label>
+        <select id="vehicle-select" aria-label="Choisir un scooter">
+          <option value="tous">Tous les scooters</option>
+        </select>
+        <span class="select-chevron" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+      </div>
+    </div>
+    <nav class="catnav" id="catnav" aria-label="Familles de pièces"></nav>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="footer">
+    <div class="footer-brand">
+      <a class="footer-brand-badge" href="#/" aria-label="SavagePartsShop — Retour à l’accueil">
+        <img src="img/logo-savagepartsshop.png" alt="SavagePartsShop" width="520" height="164" loading="lazy" decoding="async" />
+      </a>
+      <p class="footer-tagline">Pièces châssis, freinage et suspensions pour scooters 50cc — Yamaha &amp; MBK.</p>
+    </div>
+    <div class="footer-grid">
+      <div>
+        <h2>Catalogue</h2>
+        <a href="#/produits">Toutes les références</a>
+        <a href="#/vehicules">Nos scooters</a>
+        <a href="#/tri/retenue">Cotes proches</a>
+        <a href="#/tri/fournisseur">À demander au fournisseur</a>
+        <a href="#/tri/hors">Hors de nos scooters</a>
+      </div>
+      <div>
+        <h2>Prix fournisseur</h2>
+        <p>Tarifs relevés chez le fournisseur Jiaye, en dollars US hors transport. Les références sans correspondance directe restent sur demande.</p>
+      </div>
+      <div>
+        <h2>Contrôle de montage</h2>
+        <p>Chaque pièce retenue est triée sur ses cotes publiées et confirmée avant expédition selon votre modèle de scooter.</p>
+      </div>
+      <div>
+        <h2>Personnalisation</h2>
+        <p>Personnalisation couleur sur demande (38&nbsp;USD la paire, tarif dégressif selon volume). Garantie 1&nbsp;an sur les suspensions compatibles.</p>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Aperçu agrandi de la photo" hidden>
+    <div class="lightbox-topbar">
+      <span class="lightbox-counter" id="lightbox-counter" aria-live="polite"></span>
+      <button class="lightbox-close" type="button" aria-label="Fermer la photo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        <span>Fermer</span>
+      </button>
+    </div>
+    <button class="lightbox-nav prev" id="lightbox-prev" type="button" aria-label="Photo précédente" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <img id="lightbox-img" alt="" />
+    <button class="lightbox-nav next" id="lightbox-next" type="button" aria-label="Photo suivante" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  </div>
+
+  <div class="photo-bar" id="photo-bar" role="status" aria-live="polite" hidden>
+    <p>Mode photos actif : la galerie du haut et les photos de la description se règlent séparément.</p>
+  </div>
+
+  <div class="select-bar" id="select-bar" role="status" aria-live="polite" hidden>
+    <p data-selected-count>0 produit sélectionné</p>
+    <div class="select-bar-actions">
+      <button type="button" data-select-visible>Tout sélectionner</button>
+      <button type="button" data-clear-selection>Tout désélectionner</button>
+      <button type="button" class="danger" data-delete-selected disabled>Supprimer la sélection</button>
+    </div>
+  </div>
+
+  <script src="app.js?v=63"></script>
+</body>
+</html>
