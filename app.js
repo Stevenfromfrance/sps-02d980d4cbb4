@@ -2,6 +2,16 @@ const PAGE_SIZE = 24;
 
 const state = {
   data: null,
+  occasion: null,
+  occFilter: {
+    city: "toutes",
+    category: "toutes",
+    condition: "tous",
+    hideSold: false,
+    sort: "recent",
+    query: "",
+  },
+  occFormOpen: false,
   query: "",
   category: "tous",
   brand: "toutes",
@@ -741,13 +751,15 @@ function fillChrome() {
     clientVehicles()
       .map((v) => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)}</option>`)
       .join("");
+  const occAvail = (state.occasion?.items || []).filter((i) => i.status !== "vendu").length;
   catnav.innerHTML = [
     `<a href="#/produits" data-nav="produits">Tout le catalogue</a>`,
     ...state.data.categories.map(
       (c) => `<a href="#/categorie/${c.id}" data-nav="categorie" data-id="${escapeHtml(c.id)}">${escapeHtml(c.name)}</a>`
     ),
     `<a href="#/vehicules" data-nav="vehicules">Nos scooters</a>`,
-    `<a href="#/tri/retenue" data-nav="tri">Tri fournisseur</a>`,
+    `<a href="#/occasion-guyane" data-nav="occasion" class="nav-occasion">Occasion Guyane 973${occAvail ? ` <em>${occAvail}</em>` : ""}</a>`,
+    `<a href="#/tri/retenue" data-nav="tri" data-admin-only>Tri interne</a>`,
   ].join("");
 }
 
@@ -763,6 +775,7 @@ function syncChrome() {
     catnav.querySelector(`[data-nav="categorie"][data-id="${parts[1]}"]`)?.classList.add("active");
   }
   if (parts[0] === "vehicules" || parts[0] === "vehicule") catnav.querySelector('[data-nav="vehicules"]')?.classList.add("active");
+  if (parts[0] === "occasion-guyane") catnav.querySelector('[data-nav="occasion"]')?.classList.add("active");
   if (parts[0] === "tri") catnav.querySelector('[data-nav="tri"]')?.classList.add("active");
 }
 
@@ -1023,6 +1036,8 @@ function renderHome() {
     <div class="product-grid">
       ${data.products.slice(0, 9).map(card).join("")}
     </div>
+
+    ${renderOccasionHomeSection()}
 
     <div class="section-title">
       <h2>Nos marques</h2>
@@ -2038,6 +2053,524 @@ function closeLightbox() {
   }, 160);
 }
 
+function formatEur(amount) {
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return "Sur devis";
+  return `${Math.round(amount).toLocaleString("fr-FR")}\u202f€`;
+}
+
+function occStatusInfo(status) {
+  if (status === "reserve") return { label: "Réservé", cls: "is-reserved" };
+  if (status === "vendu") return { label: "Vendu", cls: "is-sold" };
+  return { label: "Disponible 973", cls: "is-available" };
+}
+
+function occCategoryName(catId) {
+  const found = (state.occasion?.categories || []).find((c) => c.id === catId);
+  return found ? found.name : catId;
+}
+
+function occDateFr(iso) {
+  if (!iso) return "";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function occPinIcon() {
+  return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-11a6 6 0 1 1 12 0c0 5.7-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>`;
+}
+
+function occasionCard(item) {
+  const st = occStatusInfo(item.status);
+  const imgs = item.images || [];
+  const mainImg = imgs[0];
+  return `
+    <article class="occ-card${item.status === "vendu" ? " is-sold-card" : ""}" data-occ-id="${escapeHtml(item.id)}">
+      <a class="occ-card-media" href="#/occasion-guyane/${encodeURIComponent(item.slug)}">
+        ${
+          mainImg
+            ? `<img src="${escapeHtml(mainImg.src)}" alt="${escapeHtml(mainImg.alt || item.title)}" loading="lazy" decoding="async" />`
+            : `<div class="occ-no-photo">Photo à venir</div>`
+        }
+        <span class="occ-status-pill ${st.cls}"><i aria-hidden="true"></i>${escapeHtml(st.label)}</span>
+        <span class="occ-cond-pill">${escapeHtml(item.condition || "Occasion")}</span>
+      </a>
+      <div class="occ-card-body">
+        <div class="occ-card-top">
+          <span class="occ-city">${occPinIcon()} ${escapeHtml(item.city)} · 973</span>
+          <span class="occ-cat-tag">${escapeHtml(occCategoryName(item.category))}</span>
+        </div>
+        <h3><a href="#/occasion-guyane/${encodeURIComponent(item.slug)}">${escapeHtml(item.title)}</a></h3>
+        <p class="occ-scooter">${escapeHtml(item.scooter)}</p>
+        <div class="occ-card-foot">
+          <strong class="occ-price">${escapeHtml(formatEur(item.priceEur))}</strong>
+          <span class="occ-usage">${escapeHtml(item.usage || occDateFr(item.postedAt))}</span>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderOccasionHomeSection() {
+  const items = state.occasion?.items || [];
+  const available = items.filter((i) => i.status !== "vendu");
+  const featured = (available.length ? available : items).slice(0, 3);
+  return `
+    <section class="occ-home-band" aria-label="Occasion Guyane française 973">
+      <div class="occ-home-head">
+        <div>
+          <span class="occ-eyebrow">GUYANE FRANÇAISE · 973 · STOCK SUR PLACE</span>
+          <h2>Occasion Guyane — pièces déjà sur le territoire</h2>
+          <p>Pièces 50cc d’occasion contrôlées et disponibles immédiatement en Guyane : zéro attente de livraison, zéro octroi de mer, remise en main propre sur Saint-Laurent, Kourou, Matoury et Cayenne.</p>
+        </div>
+        <a class="occ-home-cta" href="#/occasion-guyane">
+          Voir l’espace Occasion 973 (${available.length}) ${ICONS.arrowRight}
+        </a>
+      </div>
+      <div class="occ-home-grid">
+        ${featured.map(occasionCard).join("")}
+      </div>
+    </section>
+  `;
+}
+
+function filteredOccasionItems() {
+  const f = state.occFilter;
+  const items = (state.occasion?.items || []).slice();
+  const q = f.query.trim().toLowerCase();
+  const filtered = items.filter((item) => {
+    if (f.hideSold && item.status === "vendu") return false;
+    if (f.city !== "toutes" && item.city !== f.city) return false;
+    if (f.category !== "toutes" && item.category !== f.category) return false;
+    if (f.condition !== "tous" && item.condition !== f.condition) return false;
+    if (q) {
+      const hay = [item.title, item.scooter, item.city, item.description, item.condition, occCategoryName(item.category)]
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (f.sort === "prix-asc") {
+    filtered.sort((a, b) => (a.priceEur || 0) - (b.priceEur || 0));
+  } else if (f.sort === "prix-desc") {
+    filtered.sort((a, b) => (b.priceEur || 0) - (a.priceEur || 0));
+  } else {
+    filtered.sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")));
+  }
+  return filtered;
+}
+
+function renderOccasionGuyane() {
+  const occ = state.occasion || { cities: [], categories: [], items: [] };
+  const f = state.occFilter;
+  const allItems = occ.items || [];
+  const availCount = allItems.filter((i) => i.status !== "vendu").length;
+  const list = filteredOccasionItems();
+  const cities = [...new Set([...(occ.cities || []), ...allItems.map((i) => i.city).filter(Boolean)])];
+  const conditions = ["Comme neuf", "Très bon état", "Bon état", "À réviser"];
+
+  document.title = "Occasion Guyane française (973) — SavagePartsShop";
+  app.innerHTML = `
+    <nav class="crumbs" aria-label="Fil d’Ariane">
+      <a href="#/">Accueil</a><span>/</span><strong>Occasion Guyane française (973)</strong>
+    </nav>
+
+    <section class="occ-hero">
+      <div class="occ-hero-main">
+        <span class="occ-eyebrow">GUYANE FRANÇAISE · 973 · STOCK LOCAL</span>
+        <h1>Pièces d’occasion en Guyane</h1>
+        <p>${escapeHtml(occ.subtitle || "Pièces 50cc contrôlées et disponibles sur place en Guyane : remise en main propre, zéro douane, zéro attente.")}</p>
+        <div class="occ-hero-points">
+          <span><strong>${availCount}</strong> pièce${availCount > 1 ? "s" : ""} dispo en 973</span>
+          <span>Remise main propre : SLM · Kourou · Cayenne · Matoury</span>
+          <span>Zéro frais d’octroi de mer</span>
+          <span>Contrôle atelier &amp; défauts annoncés</span>
+        </div>
+      </div>
+      <div class="occ-hero-actions">
+        <button type="button" class="occ-admin-btn" id="occ-toggle-form" data-admin-only>
+          ${state.occFormOpen ? "Fermer le formulaire" : "+ Publier une pièce 973"}
+        </button>
+        <a class="occ-secondary-btn" href="#/produits">Voir le catalogue neuf (${state.data.products.length})</a>
+      </div>
+    </section>
+
+    ${
+      state.occFormOpen && IS_LOCAL_EDITOR
+        ? `
+      <section class="occ-admin-panel" data-admin-only>
+        <h2>Publier une pièce d’occasion en Guyane (973)</h2>
+        <form id="occ-add-form" class="occ-form">
+          <label>
+            <span>Titre de la pièce *</span>
+            <input name="title" type="text" required placeholder="Ex. Fourche inversée Aerox / Nitro 33 mm" />
+          </label>
+          <label>
+            <span>Prix (€) *</span>
+            <input name="priceEur" type="number" min="1" step="1" required placeholder="Ex. 120" />
+          </label>
+          <label>
+            <span>Ville en Guyane (973)</span>
+            <select name="city">
+              ${cities.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
+            </select>
+          </label>
+          <label>
+            <span>Catégorie</span>
+            <select name="category">
+              ${(occ.categories || []).map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join("")}
+            </select>
+          </label>
+          <label>
+            <span>État</span>
+            <select name="condition">
+              ${conditions.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
+            </select>
+          </label>
+          <label>
+            <span>Scooter compatible</span>
+            <input name="scooter" type="text" placeholder="Ex. Yamaha Aerox / MBK Nitro" value="Yamaha Aerox / MBK Nitro" />
+          </label>
+          <label>
+            <span>Kilométrage / usage</span>
+            <input name="usage" type="text" placeholder="Ex. ~300 km · démonté propre" />
+          </label>
+          <label>
+            <span>Photos de la pièce (jusqu’à 8)</span>
+            <input name="photos" id="occ-photos-input" type="file" accept="image/png,image/jpeg,image/webp" multiple />
+          </label>
+          <label class="occ-form-wide">
+            <span>Description</span>
+            <textarea name="description" rows="3" placeholder="État général, raison de la vente, lieu de remise en main propre…"></textarea>
+          </label>
+          <label class="occ-form-wide">
+            <span>Défauts ou marques éventuelles (transparence acheteur)</span>
+            <input name="defects" type="text" placeholder="Ex. Légères micro-rayures de montage, ou Aucun défaut constaté." />
+          </label>
+          <label class="occ-form-wide">
+            <span>Points contrôlés (un par ligne)</span>
+            <textarea name="checks" rows="2" placeholder="Filetages propres&#10;Aucune fuite ni voile"></textarea>
+          </label>
+          <div class="occ-form-actions occ-form-wide">
+            <button type="submit" class="occ-submit-btn">Enregistrer &amp; publier l’annonce</button>
+            <span class="occ-form-msg" id="occ-form-msg" aria-live="polite"></span>
+          </div>
+        </form>
+      </section>
+    `
+        : ""
+    }
+
+    <section class="occ-toolbar" aria-label="Filtrer les pièces d’occasion en Guyane">
+      <div class="occ-filter-row">
+        <input type="search" id="occ-search" placeholder="Chercher une pièce, un scooter, une ville…" value="${escapeHtml(f.query)}" />
+        <select id="occ-city" aria-label="Ville en Guyane">
+          <option value="toutes">Toutes les villes (973)</option>
+          ${cities.map((c) => `<option value="${escapeHtml(c)}"${f.city === c ? " selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+        </select>
+        <select id="occ-cat" aria-label="Catégorie">
+          <option value="toutes">Toutes catégories</option>
+          ${(occ.categories || []).map((c) => `<option value="${escapeHtml(c.id)}"${f.category === c.id ? " selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
+        </select>
+        <select id="occ-cond" aria-label="État">
+          <option value="tous">Tous états</option>
+          ${conditions.map((c) => `<option value="${escapeHtml(c)}"${f.condition === c ? " selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+        </select>
+        <select id="occ-sort" aria-label="Trier par">
+          <option value="recent"${f.sort === "recent" ? " selected" : ""}>Plus récentes</option>
+          <option value="prix-asc"${f.sort === "prix-asc" ? " selected" : ""}>Prix croissant</option>
+          <option value="prix-desc"${f.sort === "prix-desc" ? " selected" : ""}>Prix décroissant</option>
+        </select>
+      </div>
+      <div class="occ-filter-meta">
+        <span><strong>${list.length}</strong> annonce${list.length > 1 ? "s" : ""} affichée${list.length > 1 ? "s" : ""}</span>
+        <label class="occ-check-inline">
+          <input type="checkbox" id="occ-hide-sold"${f.hideSold ? " checked" : ""} />
+          <span>Masquer les pièces vendues</span>
+        </label>
+        ${
+          f.city !== "toutes" || f.category !== "toutes" || f.condition !== "tous" || f.query
+            ? `<button type="button" class="occ-reset-btn" id="occ-reset">Réinitialiser</button>`
+            : ""
+        }
+      </div>
+    </section>
+
+    ${
+      list.length
+        ? `<div class="occ-grid">${list.map(occasionCard).join("")}</div>`
+        : `<div class="empty"><h3>Aucune pièce d’occasion ne correspond à ce filtre</h3><p>Essayez d’élargir la ville ou la catégorie, ou consultez le catalogue de pièces neuves.</p></div>`
+    }
+
+    <section class="occ-sell-banner">
+      <div>
+        <span class="occ-eyebrow">DÉPÔT-VENTE &amp; RACHAT 973</span>
+        <h2>Vous avez une pièce 50cc à vendre en Guyane ?</h2>
+        <p>Fourche, amortisseur, étrier CNC, jante ou pièce moteur propre sur Aerox, Nitro, Booster, Stunt, Jog ou F12 : proposez vos photos et cotes pour mise en ligne dans l’espace Occasion Guyane.</p>
+      </div>
+      <div class="occ-sell-steps">
+        <div><strong>1. Contrôle</strong><span>Photos nettes + état réel + ville 973</span></div>
+        <div><strong>2. Mise en ligne</strong><span>Visible immédiatement par les pilotes 973</span></div>
+        <div><strong>3. Remise locale</strong><span>Échange en main propre sans frais d’import</span></div>
+      </div>
+    </section>
+  `;
+
+  app.querySelector("#occ-toggle-form")?.addEventListener("click", () => {
+    state.occFormOpen = !state.occFormOpen;
+    renderOccasionGuyane();
+  });
+  app.querySelector("#occ-search")?.addEventListener("input", (e) => {
+    state.occFilter.query = e.target.value;
+    renderOccasionGuyane();
+    const el = app.querySelector("#occ-search");
+    if (el) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  });
+  app.querySelector("#occ-city")?.addEventListener("change", (e) => {
+    state.occFilter.city = e.target.value;
+    renderOccasionGuyane();
+  });
+  app.querySelector("#occ-cat")?.addEventListener("change", (e) => {
+    state.occFilter.category = e.target.value;
+    renderOccasionGuyane();
+  });
+  app.querySelector("#occ-cond")?.addEventListener("change", (e) => {
+    state.occFilter.condition = e.target.value;
+    renderOccasionGuyane();
+  });
+  app.querySelector("#occ-sort")?.addEventListener("change", (e) => {
+    state.occFilter.sort = e.target.value;
+    renderOccasionGuyane();
+  });
+  app.querySelector("#occ-hide-sold")?.addEventListener("change", (e) => {
+    state.occFilter.hideSold = e.target.checked;
+    renderOccasionGuyane();
+  });
+  app.querySelector("#occ-reset")?.addEventListener("click", () => {
+    state.occFilter = { city: "toutes", category: "toutes", condition: "tous", hideSold: false, sort: "recent", query: "" };
+    renderOccasionGuyane();
+  });
+
+  const addForm = app.querySelector("#occ-add-form");
+  if (addForm) {
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = app.querySelector("#occ-form-msg");
+      const fd = new FormData(addForm);
+      const files = Array.from(app.querySelector("#occ-photos-input")?.files || []).slice(0, 8);
+      if (msg) msg.textContent = "Enregistrement en cours…";
+      try {
+        const uploads = await Promise.all(
+          files.map(
+            (file) =>
+              new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve({ name: file.name, dataUrl: reader.result });
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+              })
+          )
+        );
+        const body = {
+          title: fd.get("title"),
+          priceEur: Number(fd.get("priceEur")),
+          city: fd.get("city"),
+          category: fd.get("category"),
+          condition: fd.get("condition"),
+          scooter: fd.get("scooter"),
+          usage: fd.get("usage"),
+          description: fd.get("description"),
+          defects: fd.get("defects"),
+          checks: fd.get("checks"),
+          uploads,
+        };
+        const resp = await fetch("/api/occasion/add", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const res = await resp.json();
+        if (!resp.ok || !res.ok) throw new Error(res.error || "Erreur d’enregistrement");
+        state.occasion = res.data;
+        state.occFormOpen = false;
+        fillChrome();
+        syncChrome();
+        renderOccasionGuyane();
+      } catch (err) {
+        if (msg) msg.textContent = err.message || "Impossible d’enregistrer (vérifiez serve.py en local).";
+      }
+    });
+  }
+}
+
+function renderOccasionDetail(slug) {
+  const decoded = decodeURIComponent(slug);
+  const item = (state.occasion?.items || []).find((i) => i.slug === decoded || i.id === decoded);
+  if (!item) {
+    app.innerHTML = `<div class="empty"><h3>Annonce introuvable</h3><p><a href="#/occasion-guyane">Retour à l’espace Occasion Guyane (973)</a></p></div>`;
+    return;
+  }
+  const st = occStatusInfo(item.status);
+  const imgs = item.images || [];
+  const others = (state.occasion?.items || []).filter((i) => i.id !== item.id && i.status !== "vendu").slice(0, 3);
+  document.title = `${item.title} — Occasion Guyane 973 · SavagePartsShop`;
+
+  app.innerHTML = `
+    <nav class="crumbs" aria-label="Fil d’Ariane">
+      <a href="#/">Accueil</a><span>/</span>
+      <a href="#/occasion-guyane">Occasion Guyane (973)</a><span>/</span>
+      <strong>${escapeHtml(item.title)}</strong>
+    </nav>
+
+    <div class="product-top occ-detail-top">
+      <div class="gallery">
+        <div class="stage">
+          ${
+            imgs.length
+              ? `<img id="occ-stage-img" src="${escapeHtml(imgs[0].src)}" alt="${escapeHtml(imgs[0].alt || item.title)}" />`
+              : `<div class="occ-no-photo large">Aucune photo pour cette annonce</div>`
+          }
+        </div>
+        ${
+          imgs.length > 1
+            ? `<div class="thumbs">${imgs
+                .map(
+                  (im, i) => `
+              <button type="button" class="thumb${i === 0 ? " active" : ""}" data-occ-thumb="${i}">
+                <img src="${escapeHtml(im.src)}" alt="${escapeHtml(im.alt || item.title)}" loading="lazy" />
+              </button>`
+                )
+                .join("")}</div>`
+            : ""
+        }
+      </div>
+
+      <div class="summary-panel">
+        <div class="occ-detail-badges">
+          <span class="occ-status-pill ${st.cls}"><i aria-hidden="true"></i>${escapeHtml(st.label)}</span>
+          <span class="occ-cond-pill">${escapeHtml(item.condition)}</span>
+          <span class="occ-city-pill">${occPinIcon()} ${escapeHtml(item.city)} · Guyane 973</span>
+        </div>
+
+        <h1>${escapeHtml(item.title)}</h1>
+        <p class="tagline">${escapeHtml(item.scooter)}${item.usage ? ` · ${escapeHtml(item.usage)}` : ""}</p>
+
+        <div class="price-box">
+          <div class="price-box-head">
+            <strong>${escapeHtml(formatEur(item.priceEur))}</strong>
+            <span class="price-ttc-badge">OCCASION 973</span>
+          </div>
+          <p class="note">Pièce déjà sur place à <strong>${escapeHtml(item.city)}</strong> (Guyane française). Remise en main propre possible sans frais d’import ni attente douane.</p>
+        </div>
+
+        <div class="occ-detail-box">
+          <h2>Contrôle &amp; transparence</h2>
+          <ul class="occ-check-list">
+            ${(item.checks || []).map((c) => `<li>${escapeHtml(c)}</li>`).join("")}
+          </ul>
+          <p class="occ-defects"><strong>Remarques / défauts :</strong> ${escapeHtml(item.defects || "Aucun défaut constaté.")}</p>
+        </div>
+
+        <div class="occ-detail-box">
+          <h2>Description</h2>
+          <p>${escapeHtml(item.description)}</p>
+        </div>
+
+        ${
+          (item.specs || []).length
+            ? `
+          <div class="occ-detail-box">
+            <h2>Détails</h2>
+            <dl class="occ-spec-dl">
+              ${item.specs.map((s) => `<div><dt>${escapeHtml(s.label)}</dt><dd>${escapeHtml(s.value)}</dd></div>`).join("")}
+              ${item.postedAt ? `<div><dt>Mise en ligne</dt><dd>${escapeHtml(occDateFr(item.postedAt))}</dd></div>` : ""}
+            </dl>
+          </div>`
+            : ""
+        }
+
+        <div class="occ-admin-controls" data-admin-only>
+          <span class="occ-admin-label">Gestion locale de l’annonce :</span>
+          <div class="occ-admin-row">
+            <button type="button" class="occ-st-btn${item.status === "disponible" ? " active" : ""}" data-occ-set-status="disponible">Disponible</button>
+            <button type="button" class="occ-st-btn${item.status === "reserve" ? " active" : ""}" data-occ-set-status="reserve">Réservé</button>
+            <button type="button" class="occ-st-btn${item.status === "vendu" ? " active" : ""}" data-occ-set-status="vendu">Vendu</button>
+            <button type="button" class="delete-one" data-occ-delete="${escapeHtml(item.id)}">Supprimer l’annonce</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    ${
+      others.length
+        ? `
+      <div class="section-title">
+        <h2>Autres pièces d’occasion en Guyane</h2>
+        <a href="#/occasion-guyane">Tout voir ${ICONS.arrowRight}</a>
+      </div>
+      <div class="occ-home-grid">
+        ${others.map(occasionCard).join("")}
+      </div>`
+        : ""
+    }
+  `;
+
+  const stageImg = app.querySelector("#occ-stage-img");
+  let activeIdx = 0;
+  if (stageImg && imgs.length) {
+    stageImg.addEventListener("click", () => openLightboxGallery(imgs, activeIdx));
+  }
+  app.querySelectorAll("[data-occ-thumb]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeIdx = Number(btn.dataset.occThumb);
+      if (stageImg && imgs[activeIdx]) {
+        stageImg.src = imgs[activeIdx].src;
+        stageImg.alt = imgs[activeIdx].alt || item.title;
+      }
+      app.querySelectorAll("[data-occ-thumb]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  app.querySelectorAll("[data-occ-set-status]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const nextStatus = btn.dataset.occSetStatus;
+      const resp = await fetch("/api/occasion/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id, status: nextStatus }),
+      });
+      const res = await resp.json();
+      if (resp.ok && res.ok) {
+        state.occasion = res.data;
+        fillChrome();
+        syncChrome();
+        renderOccasionDetail(item.slug);
+      }
+    });
+  });
+
+  app.querySelector("[data-occ-delete]")?.addEventListener("click", async () => {
+    if (!window.confirm(`Supprimer l’annonce « ${item.title} » ?`)) return;
+    const resp = await fetch("/api/occasion/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id }),
+    });
+    const res = await resp.json();
+    if (resp.ok && res.ok) {
+      state.occasion = res.data;
+      fillChrome();
+      location.hash = "#/occasion-guyane";
+    }
+  });
+}
+
 function resetListState() {
   state.category = "tous";
   state.brand = "toutes";
@@ -2108,6 +2641,15 @@ function route() {
     syncChrome();
     return;
   }
+  if (parts[0] === "occasion-guyane") {
+    if (parts[1]) {
+      renderOccasionDetail(parts[1]);
+    } else {
+      renderOccasionGuyane();
+    }
+    syncChrome();
+    return;
+  }
   if (parts[0] === "produit" && parts[1]) {
     renderProduct(parts[1]);
     syncChrome();
@@ -2118,8 +2660,16 @@ function route() {
 }
 
 async function boot() {
-  const res = await fetch("data/products.json?v=54");
+  const [res, occRes] = await Promise.all([
+    fetch("data/products.json?v=65"),
+    fetch("data/occasion_guyane.json?v=65").catch(() => null),
+  ]);
   state.data = await res.json();
+  if (occRes && occRes.ok) {
+    state.occasion = await occRes.json();
+  } else {
+    state.occasion = { region: "Guyane française", department: "973", cities: [], categories: [], items: [] };
+  }
   fillChrome();
   selectToggle?.addEventListener("click", () => {
     state.selectMode = !state.selectMode;
