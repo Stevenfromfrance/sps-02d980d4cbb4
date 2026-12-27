@@ -1,0 +1,502 @@
+{
+  "updatedAt": "2026-12-27",
+  "title": "Packs & Kits complets à prix avantageux",
+  "subtitle": "Ensembles cohérents (fourche + té appairé, freinage complet ou train avant 6 pièces) avec remise immédiate par rapport à l’achat à l’unité.",
+  "types": [
+    {
+      "id": "tous",
+      "label": "Tous les packs"
+    },
+    {
+      "id": "train-avant",
+      "label": "Train avant complet (6 pièces)"
+    },
+    {
+      "id": "freinage",
+      "label": "Freinage complet (4 pièces)"
+    },
+    {
+      "id": "fourche-te",
+      "label": "Duo Fourche + Té (2 pièces)"
+    }
+  ],
+  "packs": [
+    {
+      "id": "pack-freinage-sport-84",
+      "slug": "pack-freinage-sport-84",
+      "title": "Pack Freinage Sport 84 mm — 4 pièces",
+      "type": "freinage",
+      "typeLabel": "Freinage complet",
+      "tier": "entree",
+      "tierLabel": "Entrée de gamme",
+      "tagline": "Ensemble freinage avant complet (disque 220 mm + étrier 84 mm + durite aviation + maître-cylindre radial) à prix pack.",
+      "separateTotalEur": 236,
+      "packPriceEur": 209,
+      "savingsEur": 27,
+      "savingsPct": 11,
+      "priceNote": "Prix pack avantageux hors frais de livraison (calculés au panier). Pièces d’adaptation sélectionnées sur cotes.",
+      "coherence": [
+        "Ensemble hydraulique complet : maître-cylindre radial + durite aviation + étrier 84 mm + disque 220 mm",
+        "Économie immédiate par rapport à l’achat des 4 pièces séparément"
+      ],
+      "adaptChecks": [
+        "Exige une patte de déport d’étrier 84 mm adaptée à votre fourreau et au disque 220 mm",
+        "Disque VESR V001 en 3 trous · 7.0 (70 mm) : contrôler l’entraxe PCD de votre jante avant commande",
+        "Vérifier le filetage banjo (M10×1,25 vs M10×1,00) et la longueur de durite"
+      ],
+      "items": [
+        {
+          "id": "vesr-v001",
+          "slug": "disque-vesr-v001-220",
+          "role": "Disque 220 mm",
+          "name": "Disque de frein VESR V001 — 220 mm",
+          "brand": "VESR",
+          "category": "disques",
+          "retailEur": 49,
+          "image": "images/vesr-v001/01.png"
+        },
+        {
+          "id": "jiaye-etrier-1601709432739",
+          "slug": "etrier-stjiaye-st1-84-mm-2739",
+          "role": "Étrier 84 mm",
+          "name": "Étrier STJIAYE ST1 — 84 mm",
+          "brand": "STJIAYE",
+          "category": "etriers",
+          "retailEur": 89,
+          "image": "images/jiaye-etrier-1601709432739/01.png"
+        },
+        {
+          "id": "ak-durite",
+          "slug": "durite-de-frein-aviation-ak",
+          "role": "Durite aviation",
+          "name": "Durite de frein aviation AK",
+          "brand": "AKcnd",
+          "category": "durites",
+          "retailEur": 19,
+          "image": "images/ak-durite/01.jpg"
+        },
+        {
+          "id": "ak-rcz9",
+          "slug": "maitre-cylindre-radial-akcnd-rcz9",
+          "role": "Maître-cylindre",
+          "name": "Maître-cylindre radial AKcnd RCZ9",
+          "brand": "AKcnd",
+          "category": "maitres-cylindres",
+          "retailEur": 79,
+          "image": "images/ak-rcz9/01.jpg"
+        }
+      ]
+    },
+    {
+      "id": "pack-fourche-te-33-vdv",
+      "slug": "pack-fourche-te-33-vdv",
+      "title": "Duo Fourche VDV V2 + Té de fourche 33 mm",
+      "type": "fourche-te",
+      "typeLabel": "Duo Fourche + Té",
+      "tier": "entree",
+      "tierLabel": "Entrée de gamme",
+      "tagline": "Fourche 33 mm associée directement à son té de serrage 33 mm (open 200 mm) pour démarrer un swap train avant.",
+      "separateTotalEur": 268,
+      "packPriceEur": 239,
+      "savingsEur": 29,
+      "savingsPct": 11,
+      "priceNote": "Prix pack avantageux hors frais de livraison (calculés au panier). Pièces d’adaptation sélectionnées sur cotes.",
+      "coherence": [
+        "Diamètre de serrage 100 % appairé : tubes fourche 33 mm ↔ té de direction 33 mm",
+        "Open té 200 mm proche de l’entraxe Aerox / Nitro (200 mm) et Stunt / Slider (208 mm)"
+      ],
+      "adaptChecks": [
+        "Diamètre de tige de colonne non publié sur le té : contrôler compatibilité roulements / cadre",
+        "Axe de roue (10 mm) et fixation d’étrier à vérifier selon votre jante"
+      ],
+      "items": [
+        {
+          "id": "vdv-v2",
+          "slug": "fourche-vdv-v2-33-mm",
+          "role": "Fourche 33 mm",
+          "name": "Fourche VDV V2 — 33 mm",
+          "brand": "VDV",
+          "category": "amortisseurs-avant",
+          "retailEur": 209,
+          "image": "images/vdv-v2/01.png"
+        },
+        {
+          "id": "jiaye-te-31-33",
+          "slug": "colonne-direction-31-33",
+          "role": "Té 31 / 33 mm",
+          "name": "Colonne de direction 31 / 33 mm",
+          "brand": "STJIAYE",
+          "category": "tes-colonnes",
+          "retailEur": 59,
+          "image": "images/jiaye-colonne-31-33/01.jpg"
+        }
+      ]
+    },
+    {
+      "id": "pack-fourche-te-46-vdv",
+      "slug": "pack-fourche-te-46-vdv",
+      "title": "Duo Fourche Inversée VDV V5 + Té CNC 46 mm",
+      "type": "fourche-te",
+      "typeLabel": "Duo Fourche + Té",
+      "tier": "entree",
+      "tierLabel": "Entrée de gamme",
+      "tagline": "Grosse fourche inversée 46 mm réglable + té aluminium forgé CNC VDV 501 (46 mm, open 185–200 mm).",
+      "separateTotalEur": 338,
+      "packPriceEur": 309,
+      "savingsEur": 29,
+      "savingsPct": 9,
+      "priceNote": "Prix pack avantageux hors frais de livraison (calculés au panier). Pièces d’adaptation sélectionnées sur cotes.",
+      "coherence": [
+        "Appairage direct 46 mm : fourche inversée VDV V5 (395 mm, 46 mm) ↔ té CNC VDV 501 (46 mm)",
+        "Open réglable/publié 185 à 200 mm couvrant les largeurs Booster (190 mm) et Aerox/Nitro (200 mm)"
+      ],
+      "adaptChecks": [
+        "Diamètre de tige et longueur de colonne VDV 501 à contrôler sur le cadre 50cc",
+        "Axe de roue 10 mm et patte d’étrier à adapter sur le pied de fourche"
+      ],
+      "items": [
+        {
+          "id": "vdv-v5",
+          "slug": "fourche-inversee-vdv-v5-46-mm",
+          "role": "Fourche inversée 46 mm",
+          "name": "Fourche inversée VDV V5 — 46 mm",
+          "brand": "VDV",
+          "category": "amortisseurs-avant",
+          "retailEur": 219,
+          "image": "images/vdv-v5/01.png"
+        },
+        {
+          "id": "vdv-te-501",
+          "slug": "te-vdv-501-colonne-direction-46",
+          "role": "Té CNC 43 / 46 mm",
+          "name": "Té VDV 501, colonne de direction 43 / 46 mm",
+          "brand": "VDV",
+          "category": "tes-colonnes",
+          "retailEur": 119,
+          "image": "images/vdv-te-501/01.jpg"
+        }
+      ]
+    },
+    {
+      "id": "pack-freinage-racing-84",
+      "slug": "pack-freinage-racing-84",
+      "title": "Pack Freinage Racing 84 mm — Mingzhe & RZMA",
+      "type": "freinage",
+      "typeLabel": "Freinage complet",
+      "tier": "milieu",
+      "tierLabel": "Milieu de gamme",
+      "tagline": "Freinage avant renforcé : étrier CNC Mingzhe M15S 84 mm (plaquettes céramiques) + maître-cylindre RZMA C12 + disque 220 mm + durite aviation.",
+      "separateTotalEur": 346,
+      "packPriceEur": 319,
+      "savingsEur": 27,
+      "savingsPct": 8,
+      "priceNote": "Prix pack avantageux hors frais de livraison (calculés au panier). Pièces d’adaptation sélectionnées sur cotes.",
+      "coherence": [
+        "Kit hydraulique complet prêt à assembler : RZMA C12 + durite tressée + étrier M15S 84 mm + disque 220 mm",
+        "Montée en gamme freinage piste / street avec plaquettes céramiques"
+      ],
+      "adaptChecks": [
+        "Patte de déport 84 mm indispensable entre votre fourreau et le disque 220 mm",
+        "Contrôler l’entraxe PCD du disque VESR V001 (3 trous · 7.0) par rapport au moyeu",
+        "Contrôler le pas banjo M10×1,25 (indiqué sur photo RZMA C12)"
+      ],
+      "items": [
+        {
+          "id": "vesr-v001",
+          "slug": "disque-vesr-v001-220",
+          "role": "Disque 220 mm",
+          "name": "Disque de frein VESR V001 — 220 mm",
+          "brand": "VESR",
+          "category": "disques",
+          "retailEur": 49,
+          "image": "images/vesr-v001/01.png"
+        },
+        {
+          "id": "jiaye-etrier-1601939334293",
+          "slug": "etrier-mingzhe-m15s-84-mm-4293",
+          "role": "Étrier 84 mm CNC",
+          "name": "Étrier MINGZHE M15S — 84 mm",
+          "brand": "MINGZHE",
+          "category": "etriers",
+          "retailEur": 129,
+          "image": "images/jiaye-etrier-1601939334293/01.jpg"
+        },
+        {
+          "id": "ak-durite",
+          "slug": "durite-de-frein-aviation-ak",
+          "role": "Durite aviation",
+          "name": "Durite de frein aviation AK",
+          "brand": "AKcnd",
+          "category": "durites",
+          "retailEur": 19,
+          "image": "images/ak-durite/01.jpg"
+        },
+        {
+          "id": "rzma-c12",
+          "slug": "maitre-cylindre-rzma-c12",
+          "role": "Maître-cylindre CNC",
+          "name": "Maître-cylindre RZMA C12",
+          "brand": "RZMA",
+          "category": "maitres-cylindres",
+          "retailEur": 149,
+          "image": "images/rzma-c12/01.jpg"
+        }
+      ]
+    },
+    {
+      "id": "pack-train-avant-entree-33",
+      "slug": "pack-train-avant-entree-33",
+      "title": "Pack Train Avant Complet 33 mm — Entrée de gamme (6 pièces)",
+      "type": "train-avant",
+      "typeLabel": "Train avant 6 pièces",
+      "tier": "entree",
+      "tierLabel": "Entrée de gamme",
+      "tagline": "Le kit complet pour refaire tout le train avant et le freinage à tarif réduit : fourche 33 mm, té 33 mm, disque 220 mm, étrier 84 mm, durite et maître-cylindre radial.",
+      "separateTotalEur": 504,
+      "packPriceEur": 449,
+      "savingsEur": 55,
+      "savingsPct": 11,
+      "priceNote": "Prix pack avantageux hors frais de livraison (calculés au panier). Pièces d’adaptation sélectionnées sur cotes.",
+      "coherence": [
+        "Fourche VDV V2 (33 mm) parfaitement appairée au té 33 core (open 200 mm)",
+        "Chaîne de freinage complète : maître-cylindre radial + durite aviation + étrier 84 mm + disque 220 mm"
+      ],
+      "adaptChecks": [
+        "Adaptation sur cotes : patte d’étrier 84 mm non incluse, à prévoir selon pied de fourche",
+        "Contrôler tige de colonne, axe de roue 10 mm et entraxe PCD du disque 220 mm"
+      ],
+      "items": [
+        {
+          "id": "vdv-v2",
+          "slug": "fourche-vdv-v2-33-mm",
+          "role": "Fourche 33 mm",
+          "name": "Fourche VDV V2 — 33 mm",
+          "brand": "VDV",
+          "category": "amortisseurs-avant",
+          "retailEur": 209,
+          "image": "images/vdv-v2/01.png"
+        },
+        {
+          "id": "jiaye-te-31-33",
+          "slug": "colonne-direction-31-33",
+          "role": "Té 31 / 33 mm",
+          "name": "Colonne de direction 31 / 33 mm",
+          "brand": "STJIAYE",
+          "category": "tes-colonnes",
+          "retailEur": 59,
+          "image": "images/jiaye-colonne-31-33/01.jpg"
+        },
+        {
+          "id": "vesr-v001",
+          "slug": "disque-vesr-v001-220",
+          "role": "Disque 220 mm",
+          "name": "Disque de frein VESR V001 — 220 mm",
+          "brand": "VESR",
+          "category": "disques",
+          "retailEur": 49,
+          "image": "images/vesr-v001/01.png"
+        },
+        {
+          "id": "jiaye-etrier-1601709432739",
+          "slug": "etrier-stjiaye-st1-84-mm-2739",
+          "role": "Étrier 84 mm",
+          "name": "Étrier STJIAYE ST1 — 84 mm",
+          "brand": "STJIAYE",
+          "category": "etriers",
+          "retailEur": 89,
+          "image": "images/jiaye-etrier-1601709432739/01.png"
+        },
+        {
+          "id": "ak-durite",
+          "slug": "durite-de-frein-aviation-ak",
+          "role": "Durite aviation",
+          "name": "Durite de frein aviation AK",
+          "brand": "AKcnd",
+          "category": "durites",
+          "retailEur": 19,
+          "image": "images/ak-durite/01.jpg"
+        },
+        {
+          "id": "ak-rcz9",
+          "slug": "maitre-cylindre-radial-akcnd-rcz9",
+          "role": "Maître-cylindre",
+          "name": "Maître-cylindre radial AKcnd RCZ9",
+          "brand": "AKcnd",
+          "category": "maitres-cylindres",
+          "retailEur": 79,
+          "image": "images/ak-rcz9/01.jpg"
+        }
+      ]
+    },
+    {
+      "id": "pack-train-avant-milieu-biboshi",
+      "slug": "pack-train-avant-milieu-biboshi",
+      "title": "Pack Train Avant Complet 33 mm — BiBoshi GS5 Pro & RZMA (6 pièces)",
+      "type": "train-avant",
+      "typeLabel": "Train avant 6 pièces",
+      "tier": "milieu",
+      "tierLabel": "Milieu de gamme",
+      "tagline": "Configuration sport/racing complète : fourche inversée BiBoshi GS5 Pro 33 mm + té 33 mm + freinage Mingzhe M15S 84 mm & RZMA C12.",
+      "separateTotalEur": 784,
+      "packPriceEur": 699,
+      "savingsEur": 85,
+      "savingsPct": 11,
+      "priceNote": "Prix pack avantageux hors frais de livraison (calculés au panier). Pièces d’adaptation sélectionnées sur cotes.",
+      "coherence": [
+        "Fourche inversée BiBoshi GS5 Pro (33 mm, 395 mm) appairée au té 33 core (open 200 mm)",
+        "Freinage complet homogène : étrier CNC M15S 84 mm + maître-cylindre RZMA C12 + durite + disque 220 mm"
+      ],
+      "adaptChecks": [
+        "Pièces d’adaptation : patte de déport 84 mm et entretoises d’axe 10 mm à prévoir",
+        "Vérifier tige de colonne du té, PCD disque (7.0) et filetage banjo"
+      ],
+      "items": [
+        {
+          "id": "biboshi-gs5pro",
+          "slug": "fourche-inversee-biboshi-gs5-pro-33-mm",
+          "role": "Fourche inversée 33 mm",
+          "name": "Fourche inversée BiBoshi GS5 Pro — 33 mm",
+          "brand": "BiBoshi",
+          "category": "amortisseurs-avant",
+          "retailEur": 379,
+          "image": "images/biboshi-gs5pro/01.png"
+        },
+        {
+          "id": "jiaye-te-31-33",
+          "slug": "colonne-direction-31-33",
+          "role": "Té 31 / 33 mm",
+          "name": "Colonne de direction 31 / 33 mm",
+          "brand": "STJIAYE",
+          "category": "tes-colonnes",
+          "retailEur": 59,
+          "image": "images/jiaye-colonne-31-33/01.jpg"
+        },
+        {
+          "id": "vesr-v001",
+          "slug": "disque-vesr-v001-220",
+          "role": "Disque 220 mm",
+          "name": "Disque de frein VESR V001 — 220 mm",
+          "brand": "VESR",
+          "category": "disques",
+          "retailEur": 49,
+          "image": "images/vesr-v001/01.png"
+        },
+        {
+          "id": "jiaye-etrier-1601939334293",
+          "slug": "etrier-mingzhe-m15s-84-mm-4293",
+          "role": "Étrier 84 mm CNC",
+          "name": "Étrier MINGZHE M15S — 84 mm",
+          "brand": "MINGZHE",
+          "category": "etriers",
+          "retailEur": 129,
+          "image": "images/jiaye-etrier-1601939334293/01.jpg"
+        },
+        {
+          "id": "ak-durite",
+          "slug": "durite-de-frein-aviation-ak",
+          "role": "Durite aviation",
+          "name": "Durite de frein aviation AK",
+          "brand": "AKcnd",
+          "category": "durites",
+          "retailEur": 19,
+          "image": "images/ak-durite/01.jpg"
+        },
+        {
+          "id": "rzma-c12",
+          "slug": "maitre-cylindre-rzma-c12",
+          "role": "Maître-cylindre CNC",
+          "name": "Maître-cylindre RZMA C12",
+          "brand": "RZMA",
+          "category": "maitres-cylindres",
+          "retailEur": 149,
+          "image": "images/rzma-c12/01.jpg"
+        }
+      ]
+    },
+    {
+      "id": "pack-train-avant-haut-gs8-rzma",
+      "slug": "pack-train-avant-haut-gs8-rzma",
+      "title": "Pack Train Avant Complet 46 mm — BiBoshi GS8 & RZMA Racing (6 pièces)",
+      "type": "train-avant",
+      "typeLabel": "Train avant 6 pièces",
+      "tier": "haut",
+      "tierLabel": "Haut de gamme",
+      "tagline": "Le kit vitrine gros diamètre 46 mm CNC : fourche inversée BiBoshi GS8 + té CNC BiBoshi 46 mm + étrier piste RZMA G-M607 84 mm + maître-cylindre RZMA GT02 + disque & durite.",
+      "separateTotalEur": 1264,
+      "packPriceEur": 1149,
+      "savingsEur": 115,
+      "savingsPct": 9,
+      "priceNote": "Prix pack avantageux hors frais de livraison (calculés au panier). Pièces d’adaptation sélectionnées sur cotes.",
+      "coherence": [
+        "Train avant full BiBoshi 46 mm : fourche inversée GS8 (46 mm) ↔ té forgé CNC BiBoshi 46 mm (open 200 mm)",
+        "Freinage haut de gamme full RZMA : étrier G-M607 84 mm + maître-cylindre GT02 + durite + disque 220 mm"
+      ],
+      "adaptChecks": [
+        "Adaptation avancée 46 mm : mesurer tige de colonne, roulements et passage tablier/garde-boue",
+        "Patte de déport 84 mm, axe de roue 10 mm et compatibilité PCD disque (7.0) à contrôler"
+      ],
+      "items": [
+        {
+          "id": "biboshi-gs8",
+          "slug": "fourche-inversee-biboshi-gs8-43-46-mm",
+          "role": "Fourche inversée 46 mm",
+          "name": "Fourche inversée BiBoshi GS8 — 43 / 46 mm",
+          "brand": "BiBoshi",
+          "category": "amortisseurs-avant",
+          "retailEur": 639,
+          "image": "images/biboshi-gs8/01.png"
+        },
+        {
+          "id": "biboshi-te-46",
+          "slug": "te-biboshi-colonne-direction-46",
+          "role": "Té CNC 46 mm",
+          "name": "Té BiBoshi, colonne de direction 46 mm",
+          "brand": "BiBoshi",
+          "category": "tes-colonnes",
+          "retailEur": 139,
+          "image": "images/biboshi-te-46/01.png"
+        },
+        {
+          "id": "vesr-v001",
+          "slug": "disque-vesr-v001-220",
+          "role": "Disque 220 mm",
+          "name": "Disque de frein VESR V001 — 220 mm",
+          "brand": "VESR",
+          "category": "disques",
+          "retailEur": 49,
+          "image": "images/vesr-v001/01.png"
+        },
+        {
+          "id": "rzma-gm607",
+          "slug": "etrier-rzma-g-m607-84",
+          "role": "Étrier 84 mm Racing",
+          "name": "Étrier de frein RZMA G-M607 — 84 mm",
+          "brand": "RZMA",
+          "category": "etriers",
+          "retailEur": 169,
+          "image": "images/rzma-gm607/01.jpg"
+        },
+        {
+          "id": "ak-durite",
+          "slug": "durite-de-frein-aviation-ak",
+          "role": "Durite aviation",
+          "name": "Durite de frein aviation AK",
+          "brand": "AKcnd",
+          "category": "durites",
+          "retailEur": 19,
+          "image": "images/ak-durite/01.jpg"
+        },
+        {
+          "id": "rzma-gt02",
+          "slug": "maitre-cylindre-rzma-gt02",
+          "role": "Maître-cylindre Racing",
+          "name": "Maître-cylindre RZMA GT02",
+          "brand": "RZMA",
+          "category": "maitres-cylindres",
+          "retailEur": 249,
+          "image": "images/rzma-gt02/01.jpg"
+        }
+      ]
+    }
+  ]
+}

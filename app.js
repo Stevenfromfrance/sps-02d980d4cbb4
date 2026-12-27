@@ -3,12 +3,18 @@ const PAGE_SIZE = 24;
 const state = {
   data: null,
   occasion: null,
+  packs: null,
+  packFilter: {
+    type: "tous",
+    tier: "toutes",
+  },
+  margins: null,
   occFilter: {
     city: "toutes",
     category: "toutes",
     condition: "tous",
     hideSold: false,
-    sort: "recent",
+    sort: "prix-asc",
     query: "",
   },
   occFormOpen: false,
@@ -17,7 +23,8 @@ const state = {
   brand: "toutes",
   vehicle: "tous",
   niche: "tous",
-  sort: "catalogue",
+  forkTier: "toutes",
+  sort: "prix-asc",
   page: 1,
   gridCols: (() => {
     try {
@@ -193,7 +200,7 @@ function matches(product) {
   const brandOk = state.brand === "toutes" || product.brand === state.brand;
   const wantedVehicles = state.vehicle === "tous" ? null : vehicleMatchIds(state.vehicle);
   const vehicleOk = !wantedVehicles || wantedVehicles.some((vid) => (product.vehicles || []).includes(vid));
-  const nicheOk = state.niche === "tous" || (product.niche?.status || "hors") === state.niche;
+  const nicheOk = state.niche === "tous" || nicheStatus(product) === state.niche;
   if (!catOk || !brandOk || !vehicleOk || !nicheOk) return false;
   if (!q) return true;
   const hay = [
@@ -224,6 +231,53 @@ function priceValue(product) {
   return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
 }
 
+const FORK_TIERS = [
+  {
+    id: "entree",
+    label: "Entrée de gamme",
+    range: "Jusqu’à 349 € · séries de base",
+    blurb: "Fourches accessibles et séries de base (VDV V2–V7, BiBoshi GS5/GX3/GS6X/GS102, Bazooka JP013/JP015/V4–V5).",
+  },
+  {
+    id: "milieu",
+    label: "Milieu de gamme",
+    range: "350 € à 499 €",
+    blurb: "Fourches inversées et séries Pro / MAX (Bazooka JPU/BU/X2, BiBoshi GS5–GS6 Pro/MAX & GS7).",
+  },
+  {
+    id: "haut",
+    label: "Haut de gamme",
+    range: "500 € et +",
+    blurb: "Fourches inversées gros diamètre 43 / 46 mm haute finition (Bazooka X3/XT36, BiBoshi GS8/GS9, BRR-H100/H201).",
+  },
+];
+
+function forkTierOf(product) {
+  if (product.category !== "amortisseurs-avant") return null;
+  const p = priceValue(product);
+  if (Number.isFinite(p)) {
+    if (p < 350) return "entree";
+    if (p < 500) return "milieu";
+    return "haut";
+  }
+  return "entree";
+}
+
+function forkTierMeta(tierId) {
+  return FORK_TIERS.find((t) => t.id === tierId) || null;
+}
+
+function comparePriceAsc(a, b) {
+  const av = priceValue(a);
+  const bv = priceValue(b);
+  const aMissing = !Number.isFinite(av);
+  const bMissing = !Number.isFinite(bv);
+  if (aMissing && bMissing) return a.name.localeCompare(b.name, "fr");
+  if (aMissing) return 1;
+  if (bMissing) return -1;
+  return av - bv || a.name.localeCompare(b.name, "fr");
+}
+
 function sortedProducts(products) {
   const list = products.slice();
   if (state.sort === "nom") {
@@ -231,7 +285,7 @@ function sortedProducts(products) {
   } else if (state.sort === "marque") {
     list.sort((a, b) => a.brand.localeCompare(b.brand, "fr") || a.name.localeCompare(b.name, "fr"));
   } else if (state.sort === "prix-asc") {
-    list.sort((a, b) => priceValue(a) - priceValue(b) || a.name.localeCompare(b.name, "fr"));
+    list.sort(comparePriceAsc);
   } else if (state.sort === "prix-desc") {
     list.sort((a, b) => {
       const av = priceValue(a);
@@ -371,14 +425,60 @@ function fitmentTableHtml(rows) {
   `;
 }
 
+function normalizeConfidence(raw) {
+  if (raw === "verifie" || raw === "retenue") return "verifie";
+  if (raw === "partiel" || raw === "fournisseur") return "partiel";
+  if (raw === "a_confirmer") return "a_confirmer";
+  return "hors";
+}
+
 function nicheStatus(product) {
-  return product.niche?.status || "hors";
+  return normalizeConfidence(product.confidence?.status || product.niche?.status || "hors");
 }
 
 function nicheShort(status) {
-  if (status === "retenue") return "Cotes proches";
-  if (status === "fournisseur") return "À demander";
+  const s = normalizeConfidence(status);
+  if (s === "verifie") return "Vérifiée sur cotes";
+  if (s === "partiel") return "Partielle · cotes manquantes";
+  if (s === "a_confirmer") return "À confirmer";
   return "Hors cotes";
+}
+
+function resolveCompatEntry(product, vid) {
+  const raw = product.compat?.[vid];
+  if (!raw) return null;
+  if (raw.sameAs && product.compat?.[raw.sameAs]) {
+    const base = product.compat[raw.sameAs];
+    return { ...base, ...raw, checks: raw.checks || base.checks || [], note: raw.note || base.note || "" };
+  }
+  return raw;
+}
+
+function checkResultMeta(result) {
+  if (result === "ok") return { label: "Vérifiée", cls: "is-ok" };
+  if (result === "adapt") return { label: "Adaptation", cls: "is-adapt" };
+  if (result === "warn") return { label: "À contrôler", cls: "is-warn" };
+  if (result === "fail") return { label: "Incompatible", cls: "is-fail" };
+  return { label: "Manquante", cls: "is-missing" };
+}
+
+function dimStatusMeta(status) {
+  if (status === "verifie") return { label: "Vérifiée", cls: "is-ok" };
+  if (status === "partiel") return { label: "À croiser", cls: "is-warn" };
+  return { label: "Manquante", cls: "is-missing" };
+}
+
+function sourceTypeLabel(type) {
+  const map = {
+    mesure_manuelle: "Mesure atelier",
+    schema_eclate: "Éclaté OEM",
+    catalogue_pdf: "Catalogue PDF",
+    base_pieces: "Base pièces",
+    image_cotee: "Image cotée",
+    fiche_atelier: "Fiche atelier",
+    forum_technique: "Forum technique",
+  };
+  return map[type] || type || "Source";
 }
 
 function setVisible(products, pageItems) {
@@ -387,11 +487,12 @@ function setVisible(products, pageItems) {
 }
 
 function recountNiches() {
-  const counts = { retenue: 0, fournisseur: 0, hors: 0 };
+  const counts = { verifie: 0, partiel: 0, a_confirmer: 0, hors: 0 };
   state.data.products.forEach((product) => {
-    const status = product.niche?.status || "hors";
+    const status = nicheStatus(product);
     counts[status] = (counts[status] || 0) + 1;
   });
+  state.data.confidenceCounts = counts;
   state.data.nicheCounts = counts;
 }
 
@@ -500,27 +601,89 @@ async function editProductImage(productId, src, action, list = "gallery") {
   return true;
 }
 
+function fmtMoney2(v) {
+  if (typeof v !== "number" || !Number.isFinite(v)) return "—";
+  return `${v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u202f€`;
+}
+
+function localCardMarginHtml(product) {
+  if (!IS_LOCAL_EDITOR || !state.margins?.products) return "";
+  const m = state.margins.products[product.id];
+  if (!m) return "";
+  if (!m.matched) {
+    return `<div class="card-margin-box is-unmatched" data-admin-only><span>Alibaba : non listé (Sur devis)</span></div>`;
+  }
+  return `
+    <div class="card-margin-box" data-admin-only>
+      <div class="cm-row"><span>Achat</span><strong>${fmtMoney2(m.buyEur)}</strong><span class="cm-sep">·</span><span>MOQ ${escapeHtml(m.moq)}</span></div>
+      <div class="cm-row"><span>URSSAF</span><strong>${fmtMoney2(m.urssafEur)}</strong><span class="cm-sep">·</span><span>Stripe</span><strong>${fmtMoney2(m.stripeEur)}</strong></div>
+      <div class="cm-row cm-net"><span>Marge nette</span><strong>+${fmtMoney2(m.netMarginEur)} (${escapeHtml(m.netMarginPct)} %)</strong></div>
+    </div>
+  `;
+}
+
+function localDetailMarginHtml(product) {
+  if (!IS_LOCAL_EDITOR || !state.margins?.products) return "";
+  const m = state.margins.products[product.id];
+  if (!m) return "";
+  if (!m.matched) {
+    return `
+      <div class="margin-panel is-unmatched" data-admin-only>
+        <div class="margin-panel-head">
+          <strong>Décomposition prix &amp; marge (vue locale privée)</strong>
+          <span class="margin-tag">Non publié sur GitHub</span>
+        </div>
+        <p class="margin-note">${escapeHtml(m.note || "Produit absent de la boutique Alibaba — tarif à demander au fournisseur.")}</p>
+      </div>
+    `;
+  }
+  return `
+    <div class="margin-panel" data-admin-only>
+      <div class="margin-panel-head">
+        <strong>Décomposition prix &amp; marge (vue locale privée)</strong>
+        <a href="${escapeHtml(m.alibabaUrl)}" target="_blank" rel="noopener">Fiche Alibaba ↗</a>
+      </div>
+      <p class="margin-rule">${escapeHtml(state.margins.rule || "")}</p>
+      <div class="margin-grid">
+        <div><span>Fourchette Alibaba (EUR)</span><strong>${escapeHtml(m.alibabaPriceText)}</strong></div>
+        <div><span>Base achat retenue (qté 1 / MOQ ${escapeHtml(m.moq)})</span><strong>${fmtMoney2(m.buyEur)}</strong></div>
+        <div><span>URSSAF micro-entreprise (12,3 %)</span><strong>-${fmtMoney2(m.urssafEur)}</strong></div>
+        <div><span>Frais Stripe (2,9 % + 0,25 €)</span><strong>-${fmtMoney2(m.stripeEur)}</strong></div>
+        <div><span>Total charges (URSSAF + Stripe)</span><strong>-${fmtMoney2(m.chargesTotalEur)}</strong></div>
+        <div><span>Prix public affiché (hors port)</span><strong>${escapeHtml(product.price?.headline || "")}</strong></div>
+        <div class="margin-net-row"><span>Marge nette dans ta poche (palier ${escapeHtml(m.targetNetPct)} %)</span><strong>+${fmtMoney2(m.netMarginEur)} (${escapeHtml(m.netMarginPct)} %)</strong></div>
+      </div>
+    </div>
+  `;
+}
+
 function card(product) {
-  const status = nicheStatus(product);
+  const activeCompat = state.vehicle !== "tous" ? resolveCompatEntry(product, state.vehicle) : null;
+  const status = activeCompat ? normalizeConfidence(activeCompat.confidence) : nicheStatus(product);
   const onRequest = !Number.isFinite(priceValue(product));
   const selected = state.selected.has(product.id);
   const imgs = galleryImages(product);
   const refCode = product.model || product.id;
-  const compatNote =
-    state.vehicle !== "tous" && product.compat?.[state.vehicle]
-      ? `<p class="vehicle-line">${escapeHtml(product.compat[state.vehicle].label)}</p>`
-      : "";
+  const compatNote = activeCompat
+    ? `<p class="vehicle-line">${escapeHtml(activeCompat.label)}${
+        activeCompat.summary?.verifiedRatio ? ` · ${escapeHtml(activeCompat.summary.verifiedRatio)}` : ""
+      }</p>`
+    : "";
+  const tierId = forkTierOf(product);
+  const tierMeta = tierId ? forkTierMeta(tierId) : null;
   const details = `
         <div class="card-meta-row">
           <span class="card-brand-ref"><strong translate="no">${escapeHtml(product.brand)}</strong><span>${escapeHtml(refCode)}</span></span>
           <span class="card-status ${escapeHtml(status)}"><i aria-hidden="true"></i>${escapeHtml(nicheShort(status))}</span>
         </div>
         <h3>${escapeHtml(product.name)}</h3>
+        ${tierMeta ? `<span class="tier-chip tier-${escapeHtml(tierMeta.id)}">${escapeHtml(tierMeta.label)}</span>` : ""}
         ${compatNote}
         <div class="card-foot">
           <span class="price-line${onRequest ? " on-request" : ""}">${escapeHtml(product.price.headline)}</span>
           ${imgs.length > 1 ? `<span class="card-photos-count">${imgs.length} photos</span>` : ""}
-        </div>`;
+        </div>
+        ${localCardMarginHtml(product)}`;
   const zoomBtn =
     !state.selectMode && imgs.length
       ? `<button type="button" class="card-zoom-btn" data-quick-zoom="${escapeHtml(product.id)}" aria-label="Agrandir la photo de ${escapeHtml(product.name)}" title="Voir en grand">${ICONS.zoom}</button>`
@@ -591,11 +754,11 @@ function listFooterHtml(total) {
 
 function sortHtml() {
   const options = [
+    ["prix-asc", "Prix croissant"],
+    ["prix-desc", "Prix décroissant"],
     ["catalogue", "Ordre catalogue"],
     ["nom", "Nom A à Z"],
     ["marque", "Marque"],
-    ["prix-asc", "Prix croissant"],
-    ["prix-desc", "Prix décroissant"],
   ];
   return `<div class="sorts"><span>Trier par :</span>${options
     .map(([id, label]) => `<button type="button" data-sort="${id}" class="${state.sort === id ? "active" : ""}">${label}</button>`)
@@ -616,16 +779,17 @@ function filterRibbonHtml() {
     state.niche !== "tous" ||
     state.query.trim().length > 0;
   const sortOptions = [
-    ["catalogue", "Ordre catalogue"],
     ["prix-asc", "Prix croissant"],
     ["prix-desc", "Prix décroissant"],
+    ["catalogue", "Ordre catalogue"],
     ["nom", "Nom A à Z"],
     ["marque", "Marque"],
   ];
   const nicheOptions = [
     ["tous", "Tous"],
-    ["retenue", "Cotes proches"],
-    ["fournisseur", "À demander"],
+    ["verifie", "Vérifiées sur cotes"],
+    ["partiel", "Partielles"],
+    ["a_confirmer", "À confirmer"],
     ["hors", "Hors cotes"],
   ];
   return `
@@ -671,7 +835,66 @@ function filterRibbonHtml() {
   `;
 }
 
+function forkTierBarHtml(products) {
+  const counts = { entree: 0, milieu: 0, haut: 0 };
+  products.forEach((p) => {
+    const tid = forkTierOf(p);
+    if (tid) counts[tid] += 1;
+  });
+  return `
+    <div class="tier-bar" role="group" aria-label="Filtrer les fourches par gamme">
+      <button type="button" class="tier-tab${state.forkTier === "toutes" ? " active" : ""}" data-fork-tier="toutes">
+        <strong>Toutes les gammes</strong>
+        <span>${products.length}</span>
+      </button>
+      ${FORK_TIERS.map(
+        (t) => `
+        <button type="button" class="tier-tab tier-${t.id}${state.forkTier === t.id ? " active" : ""}" data-fork-tier="${t.id}">
+          <strong>${escapeHtml(t.label)}</strong>
+          <span>${counts[t.id]} · ${escapeHtml(t.range)}</span>
+        </button>`
+      ).join("")}
+    </div>
+  `;
+}
+
 function listingHtml(products) {
+  const isForkCategory = state.category === "amortisseurs-avant";
+  if (isForkCategory) {
+    const visibleTiers =
+      state.forkTier === "toutes" ? FORK_TIERS : FORK_TIERS.filter((t) => t.id === state.forkTier);
+    const filteredForVisible =
+      state.forkTier === "toutes" ? products : products.filter((p) => forkTierOf(p) === state.forkTier);
+    setVisible(filteredForVisible, filteredForVisible);
+    const sections = visibleTiers
+      .map((tier) => {
+        const tierItems = products.filter((p) => forkTierOf(p) === tier.id);
+        if (!tierItems.length) return "";
+        return `
+          <section class="tier-section tier-${tier.id}" id="gamme-${tier.id}">
+            <div class="tier-head">
+              <div>
+                <div class="tier-head-top">
+                  <span class="tier-chip tier-${tier.id}">${escapeHtml(tier.label)}</span>
+                  <span class="tier-range">${escapeHtml(tier.range)}</span>
+                </div>
+                <h2>${escapeHtml(tier.label)}</h2>
+                <p>${escapeHtml(tier.blurb)}</p>
+              </div>
+              <span class="count">${tierItems.length} fourche${tierItems.length > 1 ? "s" : ""}</span>
+            </div>
+            <div class="product-grid${state.gridCols === 4 ? " cols-4" : ""}">${tierItems.map(card).join("")}</div>
+          </section>
+        `;
+      })
+      .join("");
+    return `
+      ${filterRibbonHtml()}
+      ${forkTierBarHtml(products)}
+      ${sections || `<div class="empty">Aucune fourche ne correspond à ces critères.</div>`}
+      ${listFooterHtml(filteredForVisible.length)}
+    `;
+  }
   const { items, total } = paged(products);
   setVisible(products, items);
   return `
@@ -716,10 +939,18 @@ function bindListing(rerender) {
       rerender();
     });
   });
+  app.querySelectorAll("[data-fork-tier]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.forkTier = btn.dataset.forkTier;
+      state.page = 1;
+      rerender();
+    });
+  });
   app.querySelector("[data-reset-filters]")?.addEventListener("click", () => {
     state.brand = "toutes";
     state.vehicle = "tous";
     state.niche = "tous";
+    state.forkTier = "toutes";
     state.query = "";
     searchInput.value = "";
     syncChrome();
@@ -841,12 +1072,15 @@ function fillChrome() {
   };
 
   const occAvail = (state.occasion?.items || []).filter((i) => i.status !== "vendu").length;
+  const packsCount = (state.packs?.packs || []).length;
   catnav.innerHTML = [
     `<a href="#/produits" data-nav="produits">Tout le catalogue</a>`,
     ...NAV_GROUPS.map(renderGroup),
+    `<a href="#/packs" data-nav="packs" class="nav-packs">Packs &amp; Kits${packsCount ? ` <em>${packsCount}</em>` : ""}</a>`,
+    `<a href="#/studio-3d" data-nav="studio3d" class="nav-studio3d">Studio Config <em>HD · 3D</em></a>`,
     `<a href="#/vehicules" data-nav="vehicules">Nos scooters</a>`,
     `<a href="#/occasion-guyane" data-nav="occasion" class="nav-occasion">Occasion Guyane 973${occAvail ? ` <em>${occAvail}</em>` : ""}</a>`,
-    `<a href="#/tri/retenue" data-nav="tri" data-admin-only>Tri interne</a>`,
+    `<a href="#/tri/verifie" data-nav="tri" data-admin-only>Matrice cotes</a>`,
   ].join("");
 
   bindNavDropdownEvents();
@@ -870,6 +1104,8 @@ function syncChrome() {
     }
   }
   if (parts[0] === "vehicules" || parts[0] === "vehicule") catnav.querySelector('[data-nav="vehicules"]')?.classList.add("active");
+  if (parts[0] === "packs") catnav.querySelector('[data-nav="packs"]')?.classList.add("active");
+  if (parts[0] === "studio-3d") catnav.querySelector('[data-nav="studio3d"]')?.classList.add("active");
   if (parts[0] === "occasion-guyane") catnav.querySelector('[data-nav="occasion"]')?.classList.add("active");
   if (parts[0] === "tri") catnav.querySelector('[data-nav="tri"]')?.classList.add("active");
 }
@@ -1045,6 +1281,7 @@ function renderHome() {
   data.products.forEach((p) => {
     counts[p.category] = (counts[p.category] || 0) + 1;
   });
+  const homeProducts = data.products.slice().sort(comparePriceAsc).slice(0, 9);
   const scooters = clientVehicles();
   document.title = "SavagePartsShop — Pièces châssis & freinage 50cc";
   app.innerHTML = `
@@ -1084,11 +1321,11 @@ function renderHome() {
       </div>
     </section>
 
-    <section class="trust-strip" aria-label="Engagements atelier">
-      <div class="trust-item">${ICONS.shield}<div><strong>Cotes contrôlées</strong><span>Diamètres, entraxes et axes vérifiés</span></div></div>
-      <div class="trust-item">${ICONS.layers}<div><strong>Usinage CNC 7075 / 6061</strong><span>Fourches inversées, étriers et jantes</span></div></div>
-      <div class="trust-item">${ICONS.caliper}<div><strong>5 plateformes 50cc</strong><span>Aerox, Nitro, Booster, Jog, Stunt</span></div></div>
-      <div class="trust-item">${ICONS.palette}<div><strong>Anodisation sur mesure</strong><span>Coloris catalogue ou à la paire</span></div></div>
+    <section class="trust-strip" aria-label="Méthode d’adaptation dimensionnelle">
+      <div class="trust-item">${ICONS.shield}<div><strong>Sélection sur cotes</strong><span>Pièces d’adaptation, pas du plug-and-play</span></div></div>
+      <div class="trust-item">${ICONS.layers}<div><strong>Statut de confiance</strong><span>Vérifiées, partielles ou à confirmer</span></div></div>
+      <div class="trust-item">${ICONS.caliper}<div><strong>5 plateformes 50cc</strong><span>Comparaison produit ↔ scooter par cote</span></div></div>
+      <div class="trust-item">${ICONS.palette}<div><strong>Sources tracées</strong><span>Chaque cote véhicule est auditée et sourcée</span></div></div>
     </section>
 
     <div class="section-title">
@@ -1124,12 +1361,27 @@ function renderHome() {
         .join("")}
     </div>
 
+    <section class="studio-home-cta" aria-label="Studio Photo HD et Configurateur 3D">
+      <div class="studio-home-media">
+        <img src="img/studio/jog-rr-pack-haut.jpg?v=77" alt="Aperçu Studio Photo HD — Yamaha Jog RR équipé Pack Haut de gamme" loading="lazy" decoding="async" />
+        <span class="studio-home-badge">Rendu Photo HD</span>
+      </div>
+      <div class="studio-home-copy">
+        <span class="studio-eyebrow">NOUVEAU · STUDIO PHOTO HD &amp; 3D INTERACTIF</span>
+        <h2>Visualisez vos pièces en qualité photo sur votre scooter</h2>
+        <p>Comparez en direct <strong>Origine ↔ Pack Milieu ↔ Pack Haut de gamme</strong> avec le curseur Avant/Après, cliquez sur les points d’intérêt pour zoomer en macro HD (fourche, disque 220 mm, étrier CNC, maître-cylindre, amortisseur arrière) ou basculez en vue 3D 360°.</p>
+      </div>
+      <a class="studio-home-btn" href="#/studio-3d">Ouvrir le Studio ${ICONS.arrowRight}</a>
+    </section>
+
+    ${renderPacksHomeSection()}
+
     <div class="section-title">
       <h2>Sélection du catalogue</h2>
       <a href="#/produits">Voir les ${data.products.length} références</a>
     </div>
     <div class="product-grid">
-      ${data.products.slice(0, 9).map(card).join("")}
+      ${homeProducts.map(card).join("")}
     </div>
 
     ${renderOccasionHomeSection()}
@@ -1157,22 +1409,26 @@ function renderHome() {
         .join("")}
     </div>
 
-    <section class="tri-strip" aria-label="Tri atelier par cotes">
-      <a class="tri-pill retenue" href="#/tri/retenue">
-        <strong>Cotes proches</strong>
-        <span>${data.nicheCounts?.retenue || 0} pièces</span>
+    <section class="tri-strip cols-4" aria-label="Matrice de confiance par cotes">
+      <a class="tri-pill verifie" href="#/tri/verifie">
+        <strong>Vérifiées sur cotes</strong>
+        <span>${data.confidenceCounts?.verifie || 0} pièces</span>
       </a>
-      <a class="tri-pill fournisseur" href="#/tri/fournisseur">
-        <strong>À demander au fournisseur</strong>
-        <span>${data.nicheCounts?.fournisseur || 0} pièces</span>
+      <a class="tri-pill partiel" href="#/tri/partiel">
+        <strong>Partiellement vérifiées</strong>
+        <span>${data.confidenceCounts?.partiel || 0} pièces</span>
+      </a>
+      <a class="tri-pill a_confirmer" href="#/tri/a_confirmer">
+        <strong>À confirmer</strong>
+        <span>${data.confidenceCounts?.a_confirmer || 0} pièces</span>
       </a>
       <a class="tri-pill hors" href="#/tri/hors">
-        <strong>Hors de nos scooters</strong>
-        <span>${data.nicheCounts?.hors || 0} pièces</span>
+        <strong>Hors cotes</strong>
+        <span>${data.confidenceCounts?.hors || 0} pièces</span>
       </a>
     </section>
   `;
-  setVisible(data.products.slice(0, 9));
+  setVisible(homeProducts);
   app.querySelectorAll(".photo-frame img, .vehicle-photo img").forEach(preventUpscale);
   markSelectedCards();
   initHomeCarousel();
@@ -1213,29 +1469,30 @@ function compatIntro(id) {
     return "Le modèle n’est pas lisible sur les photos. Aucune compatibilité n’est affichée.";
   }
   if ((state.data.vehicles || []).some((v) => v.id === id && v.audience === "client")) {
-    return "Les pièces ci-dessous sont des candidats d’après les cotes publiées. Chaque montage reste à mesurer sur le scooter, puis à confirmer avec le fournisseur.";
+    return "Pièces d’adaptation sélectionnées sur cotes (hors origine constructeur). Une référence n’est classée « Vérifiée sur cotes » que si 100 % des cotes critiques concordent des deux côtés — sinon les cotes manquantes ou à contrôler sont indiquées explicitement.";
   }
   return "";
 }
 
 function vehicleGroups(vehicleId, products) {
   const order = [
-    ["candidat", "Candidats par cote"],
-    ["proche", "Longueur proche, à contrôler"],
-    ["adaptation", "Adaptation avec un té"],
-    ["garder", "Étriers 84 mm conservés"],
-    ["mesurer", "À mesurer avant commande"],
+    ["verifie", "Vérifiées sur cotes (100 % des cotes critiques confirmées)"],
+    ["partiel", "Partiellement vérifiées (cotes critiques manquantes ou adaptation)"],
+    ["a_confirmer", "À confirmer avant montage (cotes fournisseur/véhicule incomplètes)"],
   ];
   const grouped = order
-    .map(([status, title]) => {
-      const items = products.filter((p) => p.compat?.[vehicleId]?.status === status);
+    .map(([conf, title]) => {
+      const items = products.filter((p) => {
+        const c = resolveCompatEntry(p, vehicleId);
+        return c && normalizeConfidence(c.confidence) === conf;
+      });
       if (!items.length) return "";
       return `<div class="section-title"><h2>${title}</h2><p>${items.length} pièce${items.length > 1 ? "s" : ""}</p></div><div class="product-grid">${items.map(card).join("")}</div>`;
     })
     .join("");
   const rest = products.filter((p) => !p.compat?.[vehicleId]);
   const restHtml = rest.length
-    ? `<div class="section-title"><h2>Pièces nommées pour ce véhicule</h2><p>${rest.length}</p></div><div class="product-grid">${rest.map(card).join("")}</div>`
+    ? `<div class="section-title"><h2>Références associées à ce modèle</h2><p>${rest.length}</p></div><div class="product-grid">${rest.map(card).join("")}</div>`
     : "";
   return grouped + restHtml || `<div class="product-grid">${products.map(card).join("")}</div>`;
 }
@@ -1283,20 +1540,33 @@ function vehicleCard(vehicle) {
 
 function renderTri(bucket) {
   const titles = {
-    retenue: ["Cotes proches", "Une longueur ou un diamètre publié peut passer sur au moins un de nos scooters. Ce n’est pas un montage confirmé."],
-    fournisseur: ["À demander au fournisseur", "La cote est proche, incomplète, ou demande un té ou une patte. Le détail se demande avant toute mise en vente."],
-    hors: ["Hors de nos scooters", "Les cotes publiées ne rejoignent pas les Jog, Mach G, Aerox, Nitro, Booster, Stunt et Slider."],
+    verifie: [
+      "Vérifiées sur cotes",
+      "Toutes les cotes critiques (produit et scooter) sont présentes, sourcées et concordantes, sans pièce d’adaptation supplémentaire.",
+    ],
+    partiel: [
+      "Partiellement vérifiées (cotes manquantes)",
+      "Une cote principale concorde ou ouvre une adaptation documentée, mais au moins une cote critique manque, diverge selon millésime ou exige une patte / un té.",
+    ],
+    a_confirmer: [
+      "À confirmer avant montage",
+      "Pièces potentiellement adaptables dont les cotes critiques ne sont pas encore publiées côté fournisseur ou pas encore mesurées côté scooter.",
+    ],
+    hors: [
+      "Hors cotes (autres véhicules)",
+      "Les cotes publiées ne correspondent pas à nos 5 plateformes 50cc (fourches > 400 mm, étriers moto 40/100 mm, maxi-scooters).",
+    ],
   };
-  const chosen = titles[bucket] ? bucket : "retenue";
+  const chosen = normalizeConfidence(bucket || "partiel");
   state.niche = chosen;
-  const products = sortedProducts(state.data.products.filter((p) => (p.niche?.status || "hors") === chosen && matches(p)));
-  const { items, total, pages } = paged(products);
+  const products = sortedProducts(state.data.products.filter((p) => nicheStatus(p) === chosen && matches(p)));
+  const { items, total } = paged(products);
   setVisible(products, items);
   document.title = `${titles[chosen][0]} · SavagePartsShop`;
   app.innerHTML = `
     ${crumb([
       { href: "#/", label: "Accueil" },
-      { href: "#/tri", label: "Tri fournisseur" },
+      { href: "#/tri/partiel", label: "Matrice cotes" },
       { label: titles[chosen][0] },
     ])}
     <div class="list-head">
@@ -1307,15 +1577,16 @@ function renderTri(bucket) {
       <p class="count">${total} pièce${total > 1 ? "s" : ""}</p>
     </div>
     <div class="chip-row">
-      <a class="chip ${chosen === "retenue" ? "active" : ""}" href="#/tri/retenue">Cotes proches</a>
-      <a class="chip ${chosen === "fournisseur" ? "active" : ""}" href="#/tri/fournisseur">À demander</a>
-      <a class="chip ${chosen === "hors" ? "active" : ""}" href="#/tri/hors">Hors cotes</a>
+      <a class="chip ${chosen === "verifie" ? "active" : ""}" href="#/tri/verifie">Vérifiées (${state.data.confidenceCounts?.verifie || 0})</a>
+      <a class="chip ${chosen === "partiel" ? "active" : ""}" href="#/tri/partiel">Partielles (${state.data.confidenceCounts?.partiel || 0})</a>
+      <a class="chip ${chosen === "a_confirmer" ? "active" : ""}" href="#/tri/a_confirmer">À confirmer (${state.data.confidenceCounts?.a_confirmer || 0})</a>
+      <a class="chip ${chosen === "hors" ? "active" : ""}" href="#/tri/hors">Hors cotes (${state.data.confidenceCounts?.hors || 0})</a>
     </div>
     <div class="toolbar">
       <div class="toolbar-left">${sortHtml()}</div>
       <div class="toolbar-right">${densityToggleHtml()}</div>
     </div>
-    ${items.length ? `<div class="product-grid${state.gridCols === 4 ? " cols-4" : ""}">${items.map(card).join("")}</div>` : `<div class="empty">Aucune pièce dans ce tri.</div>`}
+    ${items.length ? `<div class="product-grid${state.gridCols === 4 ? " cols-4" : ""}">${items.map(card).join("")}</div>` : `<div class="empty">Aucune pièce dans cette catégorie de confiance pour le moment.</div>`}
     ${listFooterHtml(total)}
   `;
   bindListing(() => renderTri(chosen));
@@ -1336,6 +1607,69 @@ function renderVehicles() {
     </div>
   `;
   app.querySelectorAll(".vehicle-photo img").forEach(preventUpscale);
+}
+
+function renderVehicleDimensionsSection(vehicle) {
+  const dims = vehicle.dimensions || [];
+  if (!dims.length) return "";
+  const sum = vehicle.dimensionSummary || {};
+  return `
+    <section class="below dim-audit-section">
+      <div class="compat-head">
+        <div>
+          <h2>Référentiel des cotes sourcées — ${escapeHtml(vehicle.name)}</h2>
+          <p class="note">Chaque mesure conserve sa source et son niveau de fiabilité. Les cotes en conflit ou manquantes empêchent toute validation à 100 % sur les fiches produits.</p>
+        </div>
+        <div class="dim-summary-pills">
+          <span class="check-pill is-ok">${sum.verifie || 0} vérifiées</span>
+          <span class="check-pill is-warn">${sum.partiel || 0} à croiser</span>
+          <span class="check-pill is-missing">${sum.manquant || 0} manquantes</span>
+        </div>
+      </div>
+      <div class="compare-wrap">
+        <table class="compare-table dim-audit-table">
+          <thead>
+            <tr>
+              <th>Cote / paramètre</th>
+              <th>Valeur retenue</th>
+              <th>Statut</th>
+              <th>Sources &amp; traçabilité</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${dims
+              .map((d) => {
+                const st = dimStatusMeta(d.status);
+                const sourcesHtml = (d.sources || []).length
+                  ? `<ul class="source-list">${d.sources
+                      .map((s) => {
+                        const urlBit =
+                          s.url && /^https?:\/\//i.test(s.url)
+                            ? ` · <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener">Lien source ↗</a>`
+                            : s.url
+                              ? ` · <code class="source-ref">${escapeHtml(s.url)}</code>`
+                              : "";
+                        return `<li><strong>${escapeHtml(sourceTypeLabel(s.type))}</strong> (${escapeHtml(s.reliability || "moyenne")}) — ${escapeHtml(s.label)}${urlBit}${
+                          s.rawQuote ? `<span class="source-quote">« ${escapeHtml(s.rawQuote)} » (${escapeHtml(s.date || "")})</span>` : ""
+                        }</li>`;
+                      })
+                      .join("")}</ul>`
+                  : `<span class="muted">Aucune source enregistrée — à collecter ou mesurer</span>`;
+                return `<tr>
+                  <td><strong>${escapeHtml(d.label)}</strong></td>
+                  <td class="mono-cell">${escapeHtml(d.display)}${
+                    d.conflictNote ? `<div class="dim-conflict">⚠ ${escapeHtml(d.conflictNote)}</div>` : ""
+                  }</td>
+                  <td><span class="check-pill ${st.cls}">${escapeHtml(st.label)}</span></td>
+                  <td>${sourcesHtml}</td>
+                </tr>`;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `;
 }
 
 function renderVehicle(id) {
@@ -1364,7 +1698,7 @@ function renderVehicle(id) {
         <p>${escapeHtml(vehicle.blurb)}</p>
         ${
           vehicle.specs
-            ? `<h2>Cotes de tri</h2><div class="specs">${Object.entries(vehicle.specs)
+            ? `<h2>Synthèse rapide des cotes</h2><div class="specs">${Object.entries(vehicle.specs)
                 .map(([k, v]) => `<div class="spec"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`)
                 .join("")}</div>`
             : ""
@@ -1376,10 +1710,11 @@ function renderVehicle(id) {
         }
         ${vehicle.photoNote ? `<p class="note">${escapeHtml(vehicle.photoNote)}</p>` : ""}
         ${creditHtml(vehicle)}
-        <p class="count">${products.length} pièce${products.length > 1 ? "s" : ""} associée${products.length > 1 ? "s" : ""}</p>
+        <p class="count">${products.length} pièce${products.length > 1 ? "s" : ""} évaluée${products.length > 1 ? "s" : ""} pour ce modèle</p>
       </div>
     </section>
-    ${vehicle.blurb && vehicle.id !== "universel" ? `<p class="note">${escapeHtml(compatIntro(vehicle.id))}</p>` : ""}
+    ${vehicle.blurb && vehicle.id !== "universel" ? `<div class="adapt-callout"><strong>Adaptation sur cotes :</strong> ${escapeHtml(compatIntro(vehicle.id))}</div>` : ""}
+    ${renderVehicleDimensionsSection(vehicle)}
     <div class="chip-row" id="cat-filters">
       <button class="chip ${state.category === "tous" ? "active" : ""}" data-cat="tous">Toutes catégories</button>
       ${state.data.categories
@@ -1432,6 +1767,7 @@ function priceBlock(price) {
 function relatedProducts(product) {
   return state.data.products
     .filter((p) => p.slug !== product.slug && p.category === product.category)
+    .sort(comparePriceAsc)
     .slice(0, 4);
 }
 
@@ -1464,13 +1800,13 @@ function teClampSizes(product) {
 function matchingTes(product) {
   const sizes = forkClampSizes(product);
   if (!sizes.length) return [];
-  return state.data.products.filter((item) => teClampSizes(item).some((size) => sizes.includes(size)));
+  return state.data.products.filter((item) => teClampSizes(item).some((size) => sizes.includes(size))).sort(comparePriceAsc);
 }
 
 function matchingForks(product) {
   const sizes = teClampSizes(product);
   if (!sizes.length) return [];
-  return state.data.products.filter((item) => forkClampSizes(item).some((size) => sizes.includes(size)));
+  return state.data.products.filter((item) => forkClampSizes(item).some((size) => sizes.includes(size))).sort(comparePriceAsc);
 }
 
 function formatSizes(sizes) {
@@ -1536,21 +1872,21 @@ function formatFixation(fix) {
 function matchingJantes(product) {
   const disc = discFixation(product);
   if (!disc?.published) return [];
-  return state.data.products.filter((item) => fixationsOverlap(disc, janteFixation(item)));
+  return state.data.products.filter((item) => fixationsOverlap(disc, janteFixation(item))).sort(comparePriceAsc);
 }
 
 function matchingDisques(product) {
   const jante = janteFixation(product);
   if (!jante?.published) return [];
-  return state.data.products.filter((item) => fixationsOverlap(jante, discFixation(item)));
+  return state.data.products.filter((item) => fixationsOverlap(jante, discFixation(item))).sort(comparePriceAsc);
 }
 
 function catalogHoses() {
-  return state.data.products.filter((item) => item.category === "durites");
+  return state.data.products.filter((item) => item.category === "durites").sort(comparePriceAsc);
 }
 
 function catalogMasters() {
-  return state.data.products.filter((item) => item.category === "maitres-cylindres");
+  return state.data.products.filter((item) => item.category === "maitres-cylindres").sort(comparePriceAsc);
 }
 
 function needsHose(product) {
@@ -1754,41 +2090,30 @@ function productCompatEntries(product) {
 
     let name = group.name;
     let hrefId = group.id;
+    let repId = group.repId || present[0];
     if (group.partialNames && present.length === 1) {
       name = group.partialNames[present[0]] || group.name;
       hrefId = present[0];
+      repId = present[0];
     }
     const base = vehicleById(hrefId) || vehicleById(present[0]);
-    const labels = [...new Set(present.map((id) => compat[id]?.label).filter(Boolean))];
-    const shortLabel = compactTileLabels(labels);
+    const repEntry = resolveCompatEntry(product, repId) || resolveCompatEntry(product, present[0]);
+    const conf = repEntry ? normalizeConfidence(repEntry.confidence) : "a_confirmer";
+    const ratio = repEntry?.summary?.verifiedRatio || "";
 
     tiles.push({
+      id: repId,
       href: `#/vehicule/${hrefId}`,
       name,
       image: base?.image || null,
-      label: shortLabel,
+      label: repEntry?.label || "",
+      confidence: conf,
+      ratio,
+      entry: repEntry,
     });
 
-    if (group.repId) {
-      const rep = compat[group.repId] || compat[present[0]];
-      if (rep?.note) {
-        const cleanedNote = rep.note.replace(/^(Aerox 50|Nitro|Jog RR|Jog R|Mach G[^:]*|Stunt \/ Slider)\s*:\s*/i, "");
-        rawNotes.push({ family: name, label: rep.label || "", note: cleanedNote });
-      }
-    } else {
-      const entries = present
-        .map((id) => ({
-          id,
-          family: group.partialNames?.[id] || vehicleById(id)?.name || id,
-          label: compat[id]?.label || "",
-          note: (compat[id]?.note || "").replace(/^Booster \/ BW’s[^:]*:\s*/i, ""),
-        }))
-        .filter((e) => e.note);
-      if (entries.length === 2 && entries[0].label === entries[1].label && entries[0].note === entries[1].note) {
-        rawNotes.push({ family: name, label: entries[0].label, note: entries[0].note });
-      } else {
-        entries.forEach((e) => rawNotes.push({ family: e.family, label: e.label, note: e.note }));
-      }
+    if (repEntry?.note) {
+      rawNotes.push({ family: name, label: repEntry.label || "", note: repEntry.note });
     }
   }
 
@@ -1815,10 +2140,77 @@ function productCompatEntries(product) {
   return { tiles, mergedNotes, others };
 }
 
+function renderCompareBoxHtml(tile) {
+  if (!tile || !tile.entry) return "";
+  const entry = tile.entry;
+  const conf = normalizeConfidence(entry.confidence);
+  const checks = entry.checks || [];
+  const missing = entry.missingCritical || [];
+  return `
+    <div class="compare-panel" id="compat-compare">
+      <div class="compare-head">
+        <div>
+          <h3>Comparaison Produit ↔ ${escapeHtml(tile.name)}</h3>
+          <p class="compare-ratio">${escapeHtml(entry.summary?.verifiedRatio || "")}${entry.label ? ` · ${escapeHtml(entry.label)}` : ""}</p>
+        </div>
+        <div class="compare-head-actions">
+          <span class="badge alt ${escapeHtml(conf)}">${escapeHtml(nicheShort(conf))}</span>
+          <a class="compare-link" href="${tile.href}">Fiche cotes scooter →</a>
+        </div>
+      </div>
+      ${
+        missing.length
+          ? `<div class="missing-callout">
+              <strong>Cotes critiques à vérifier avant montage (${missing.length}) :</strong>
+              <span>${escapeHtml(missing.join(" · "))}</span>
+            </div>`
+          : ""
+      }
+      ${
+        checks.length
+          ? `<div class="compare-wrap">
+              <table class="compare-table">
+                <thead>
+                  <tr>
+                    <th>Critère</th>
+                    <th>Cote produit</th>
+                    <th>Cote scooter</th>
+                    <th>Verdict</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${checks
+                    .map((c) => {
+                      const rm = checkResultMeta(c.result);
+                      const vdm = dimStatusMeta(c.vehicleDimStatus);
+                      return `<tr>
+                        <td>
+                          <strong>${escapeHtml(c.label)}</strong>
+                          ${c.critical ? `<span class="crit-tag">Critique</span>` : `<span class="info-tag">Info</span>`}
+                          ${c.reason ? `<div class="compare-reason">${escapeHtml(c.reason)}</div>` : ""}
+                        </td>
+                        <td class="mono-cell">${escapeHtml(c.productValue)}</td>
+                        <td class="mono-cell">
+                          ${escapeHtml(c.vehicleValue)}
+                          <span class="vdim-tag ${vdm.cls}">Source scooter : ${escapeHtml(vdm.label)}</span>
+                        </td>
+                        <td><span class="check-pill ${rm.cls}">${escapeHtml(rm.label)}</span></td>
+                      </tr>`;
+                    })
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+          : ""
+      }
+    </div>
+  `;
+}
+
 function renderBelowHtml(product) {
   const { tiles, mergedNotes, others } = productCompatEntries(product);
-  const allTileLabels = [...new Set(tiles.map((t) => t.label).filter(Boolean))];
-  const sharedLabel = tiles.length > 0 && allTileLabels.length === 1 ? allTileLabels[0] : "";
+  const defaultTile =
+    tiles.find((t) => t.id === state.vehicle || t.href === `#/vehicule/${state.vehicle}`) || tiles[0] || null;
 
   const techParts = [];
   if (mergedNotes.length) {
@@ -1827,7 +2219,7 @@ function renderBelowHtml(product) {
         .map((row) => {
           const scope =
             tiles.length > 1 && row.families.length === tiles.length
-              ? "Tous les scooters listés"
+              ? "Toutes les plateformes listées"
               : row.families.join(" · ");
           const head = row.label ? `${scope} — ${row.label}` : scope;
           return `<li><strong>${escapeHtml(head)}</strong><span>${escapeHtml(row.note)}</span></li>`;
@@ -1837,7 +2229,7 @@ function renderBelowHtml(product) {
   }
   if (product.fitment?.length) {
     techParts.push(
-      `<div class="tech-sub"><h3>Notes constructeur</h3><ul class="tech-list compact">${product.fitment
+      `<div class="tech-sub"><h3>Notes fiche fournisseur (d’origine)</h3><ul class="tech-list compact">${product.fitment
         .map((f) => `<li>${escapeHtml(f)}</li>`)
         .join("")}</ul></div>`
     );
@@ -1877,14 +2269,15 @@ function renderBelowHtml(product) {
           hasScooters
             ? `<div class="below-col">
                 <div class="compat-head">
-                  <h2>Scooters compatibles</h2>
-                  ${sharedLabel ? `<span class="compat-pill">${escapeHtml(sharedLabel)}</span>` : ""}
+                  <h2>Adaptation &amp; comparaison par scooter</h2>
+                  <span class="compat-pill">Adaptation sur cotes · hors origine</span>
                 </div>
+                <p class="adapt-note">Cette pièce n’est pas fabriquée d’origine pour ces scooters. Cliquez sur un modèle pour comparer les cotes publiées du produit aux dimensions connues du scooter — aucune compatibilité n’est validée à 100 % si une cote critique manque.</p>
                 ${
                   tiles.length
-                    ? `<div class="scooter-grid">${tiles
+                    ? `<div class="scooter-grid" role="tablist" aria-label="Choisir un scooter à comparer">${tiles
                         .map(
-                          (t) => `<a class="scooter-tile" href="${t.href}">
+                          (t) => `<button type="button" class="scooter-tile${defaultTile && t.id === defaultTile.id ? " is-active" : ""}" data-compare-scooter="${escapeHtml(t.id)}" role="tab" aria-selected="${defaultTile && t.id === defaultTile.id ? "true" : "false"}">
                             ${
                               t.image
                                 ? `<img src="${t.image.src}?v=53" alt="" width="${t.image.width}" height="${t.image.height}" />`
@@ -1892,17 +2285,19 @@ function renderBelowHtml(product) {
                             }
                             <div class="scooter-tile-body">
                               <strong>${escapeHtml(t.name)}</strong>
-                              ${!sharedLabel && t.label ? `<span>${escapeHtml(t.label)}</span>` : ""}
+                              <span class="tile-conf ${escapeHtml(t.confidence)}">${escapeHtml(nicheShort(t.confidence))}</span>
+                              ${t.ratio ? `<span class="tile-ratio">${escapeHtml(t.ratio)}</span>` : ""}
                             </div>
-                          </a>`
+                          </button>`
                         )
                         .join("")}</div>`
                     : ""
                 }
+                ${defaultTile ? renderCompareBoxHtml(defaultTile) : ""}
                 ${
                   others.length
                     ? `<div class="other-vehicles">
-                        <span class="other-label">Autres modèles :</span>
+                        <span class="other-label">Autres modèles cités par le fournisseur :</span>
                         ${others
                           .map((o) => `<a class="other-chip" href="${o.href}">${escapeHtml(o.name)}</a>`)
                           .join("")}
@@ -1912,7 +2307,7 @@ function renderBelowHtml(product) {
                 ${
                   techParts.length
                     ? `<details class="tech-details">
-                        <summary><span>Détails techniques et cotes de montage</span>${ICONS.chevron}</summary>
+                        <summary><span>Notes fournisseur &amp; détails complémentaires</span>${ICONS.chevron}</summary>
                         <div class="tech-body">${techParts.join("")}</div>
                       </details>`
                     : ""
@@ -1994,12 +2389,21 @@ function renderProduct(slug) {
         <h1>${escapeHtml(product.name)}</h1>
         <div class="meta">
           <span class="badge">${escapeHtml(categoryName(product.category))}</span>
+          ${forkTierOf(product) ? `<span class="tier-chip tier-${escapeHtml(forkTierOf(product))}">${escapeHtml(forkTierMeta(forkTierOf(product)).label)}</span>` : ""}
           <span class="badge alt ${nicheStatus(product)}">${escapeHtml(nicheShort(nicheStatus(product)))}</span>
         </div>
         <p class="panel-desc">${escapeHtml(product.description)}</p>
         ${priceBlock(product.price)}
+        ${localDetailMarginHtml(product)}
         ${companionLinesHtml(product)}
-        ${product.niche ? `<p class="panel-status">${escapeHtml(product.niche.label)}</p>` : ""}
+        ${
+          product.confidence || product.niche
+            ? `<div class="panel-confidence ${escapeHtml(nicheStatus(product))}">
+                <strong>${escapeHtml(nicheShort(nicheStatus(product)))}</strong>
+                <span>${escapeHtml((product.confidence || product.niche).label)}</span>
+              </div>`
+            : ""
+        }
         ${
           Object.keys(product.specs || {}).length
             ? `<h2>Caractéristiques</h2><div class="specs">${Object.entries(product.specs)
@@ -2059,6 +2463,20 @@ function renderProduct(slug) {
     });
   }
   app.querySelectorAll(".scooter-tile img, .photo-frame img").forEach(preventUpscale);
+  const { tiles: compatTiles } = productCompatEntries(product);
+  app.querySelectorAll("[data-compare-scooter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const picked = compatTiles.find((t) => t.id === btn.dataset.compareScooter);
+      if (!picked) return;
+      app.querySelectorAll("[data-compare-scooter]").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      const box = document.getElementById("compat-compare");
+      if (box) box.outerHTML = renderCompareBoxHtml(picked);
+    });
+  });
   fitPhotoStack(app.querySelector(".photo-stack"));
   app.querySelectorAll(".photo-stack-slot").forEach((slot, idx) => {
     slot.addEventListener("click", (e) => {
@@ -2150,7 +2568,8 @@ function closeLightbox() {
 
 function formatEur(amount) {
   if (typeof amount !== "number" || !Number.isFinite(amount)) return "Sur devis";
-  return `${Math.round(amount).toLocaleString("fr-FR")}\u202f€`;
+  const hasDecimals = Math.abs(amount - Math.round(amount)) > 0.001;
+  return `${amount.toLocaleString("fr-FR", hasDecimals ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}\u202f€`;
 }
 
 function occStatusInfo(status) {
@@ -2206,10 +2625,237 @@ function occasionCard(item) {
   `;
 }
 
+function occPriceValue(item) {
+  return typeof item?.priceEur === "number" && Number.isFinite(item.priceEur)
+    ? item.priceEur
+    : Number.POSITIVE_INFINITY;
+}
+
+function compareOccPriceAsc(a, b) {
+  const av = occPriceValue(a);
+  const bv = occPriceValue(b);
+  const aMissing = !Number.isFinite(av);
+  const bMissing = !Number.isFinite(bv);
+  if (aMissing && bMissing) return String(a.title || "").localeCompare(String(b.title || ""), "fr");
+  if (aMissing) return 1;
+  if (bMissing) return -1;
+  return av - bv || String(a.title || "").localeCompare(String(b.title || ""), "fr");
+}
+
+function localPackMarginHtml(pack) {
+  if (!IS_LOCAL_EDITOR || !state.margins?.packs) return "";
+  const m = state.margins.packs[pack.id];
+  if (!m) return "";
+  return `
+    <div class="margin-panel pack-margin-panel" data-admin-only>
+      <div class="margin-panel-head">
+        <strong>Décomposition pack (vue locale privée)</strong>
+        <span class="margin-tag">Non publié sur GitHub</span>
+      </div>
+      <div class="margin-grid">
+        <div><span>Total achat fournisseur (${pack.items.length} pièces · MOQ max ${escapeHtml(m.maxMoq)})</span><strong>${fmtMoney2(m.buyEur)}</strong></div>
+        <div><span>URSSAF micro-entreprise (12,3 %)</span><strong>-${fmtMoney2(m.urssafEur)}</strong></div>
+        <div><span>Frais Stripe (2,9 % + 0,25 €)</span><strong>-${fmtMoney2(m.stripeEur)}</strong></div>
+        <div><span>Total charges</span><strong>-${fmtMoney2(m.chargesTotalEur)}</strong></div>
+        <div><span>Prix pack client (économie -${escapeHtml(formatEur(m.savingsEur))})</span><strong>${escapeHtml(formatEur(m.packPriceEur))}</strong></div>
+        <div class="margin-net-row"><span>Marge nette dans ta poche</span><strong>+${fmtMoney2(m.netMarginEur)} (${escapeHtml(m.netMarginPct)} %)</strong></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPacksHomeSection() {
+  const packs = (state.packs?.packs || []).slice().sort((a, b) => a.packPriceEur - b.packPriceEur);
+  if (!packs.length) return "";
+  const featured = [
+    packs.find((p) => p.type === "freinage") || packs[0],
+    packs.find((p) => p.id === "pack-train-avant-entree-33") || packs[1],
+    packs.find((p) => p.id === "pack-train-avant-milieu-biboshi") || packs[2],
+  ].filter(Boolean);
+  return `
+    <section class="packs-home-band" aria-label="Packs et kits à prix avantageux">
+      <div class="packs-home-head">
+        <div>
+          <span class="packs-eyebrow">PACKS &amp; KITS · PRIX AVANTAGEUX</span>
+          <h2>Kits complets fourche, té &amp; freinage</h2>
+          <p>Ensembles cohérents appairés sur cotes (fourche + té, freinage 84 mm ou train avant complet 6 pièces) avec remise immédiate par rapport à l’achat à l’unité.</p>
+        </div>
+        <a class="packs-home-cta" href="#/packs">
+          Voir les ${packs.length} packs ${ICONS.arrowRight}
+        </a>
+      </div>
+      <div class="packs-home-grid">
+        ${featured
+          .map(
+            (pk) => `
+          <a class="pack-mini-card" href="#/packs">
+            <div class="pack-mini-top">
+              <span class="tier-chip tier-${escapeHtml(pk.tier)}">${escapeHtml(pk.tierLabel)}</span>
+              <span class="pack-save-pill">-${escapeHtml(formatEur(pk.savingsEur))} (-${pk.savingsPct} %)</span>
+            </div>
+            <h3>${escapeHtml(pk.title)}</h3>
+            <p>${escapeHtml(pk.tagline)}</p>
+            <div class="pack-mini-thumbs">
+              ${pk.items
+                .slice(0, 6)
+                .map((it) =>
+                  it.image
+                    ? `<img src="${escapeHtml(it.image)}" alt="${escapeHtml(it.role)}" loading="lazy" decoding="async" />`
+                    : `<span class="pack-mini-ph">${escapeHtml(it.role)}</span>`
+                )
+                .join("")}
+            </div>
+            <div class="pack-mini-foot">
+              <div class="pack-price-pair">
+                <strong>${escapeHtml(formatEur(pk.packPriceEur))}</strong>
+                <del>${escapeHtml(formatEur(pk.separateTotalEur))}</del>
+              </div>
+              <span class="pack-count-tag">${pk.items.length} pièces</span>
+            </div>
+          </a>`
+          )
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderPacks() {
+  const data = state.packs || { title: "Packs & Kits complets", subtitle: "", types: [], packs: [] };
+  const f = state.packFilter;
+  const all = (data.packs || []).slice().sort((a, b) => a.packPriceEur - b.packPriceEur);
+  const filtered = all.filter((pk) => {
+    if (f.type !== "tous" && pk.type !== f.type) return false;
+    if (f.tier !== "toutes" && pk.tier !== f.tier) return false;
+    return true;
+  });
+
+  document.title = "Packs & Kits à prix avantageux — SavagePartsShop";
+  app.innerHTML = `
+    ${crumb([{ href: "#/", label: "Accueil" }, { label: "Packs & Kits" }])}
+
+    <section class="packs-hero">
+      <div>
+        <span class="packs-eyebrow">PACKS &amp; KITS · REMISE IMMÉDIATE</span>
+        <h1>${escapeHtml(data.title)}</h1>
+        <p>${escapeHtml(data.subtitle)}</p>
+        <div class="packs-hero-points">
+          <span><strong>${all.length}</strong> packs configurés</span>
+          <span>Économie de <strong>27 € à 115 €</strong> par kit</span>
+          <span>Diamètres fourche ↔ té appairés</span>
+          <span>Pièces d’adaptation : contrôles listés en toute transparence</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="packs-filters" role="region" aria-label="Filtrer les packs">
+      <div class="ribbon-pills" role="group" aria-label="Type de pack">
+        ${(data.types || [])
+          .map(
+            (t) =>
+              `<button type="button" class="ribbon-pill${f.type === t.id ? " active" : ""}" data-pack-type="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`
+          )
+          .join("")}
+      </div>
+      <div class="ribbon-pills" role="group" aria-label="Gamme">
+        ${[
+          ["toutes", "Toutes gammes"],
+          ["entree", "Entrée de gamme"],
+          ["milieu", "Milieu de gamme"],
+          ["haut", "Haut de gamme"],
+        ]
+          .map(
+            ([id, label]) =>
+              `<button type="button" class="ribbon-pill${f.tier === id ? " active" : ""}" data-pack-tier="${id}">${label}</button>`
+          )
+          .join("")}
+      </div>
+    </div>
+
+    ${
+      filtered.length
+        ? `<div class="packs-list">${filtered
+            .map(
+              (pk) => `
+          <article class="pack-card" id="${escapeHtml(pk.id)}">
+            <div class="pack-card-head">
+              <div class="pack-card-title">
+                <div class="pack-badges">
+                  <span class="badge">${escapeHtml(pk.typeLabel)}</span>
+                  <span class="tier-chip tier-${escapeHtml(pk.tier)}">${escapeHtml(pk.tierLabel)}</span>
+                  <span class="pack-save-pill">Économie -${escapeHtml(formatEur(pk.savingsEur))} (-${pk.savingsPct} %)</span>
+                </div>
+                <h2>${escapeHtml(pk.title)}</h2>
+                <p class="pack-tagline">${escapeHtml(pk.tagline)}</p>
+              </div>
+              <div class="pack-pricing">
+                <div class="pack-price-main">
+                  <strong>${escapeHtml(formatEur(pk.packPriceEur))}</strong>
+                  <del>${escapeHtml(formatEur(pk.separateTotalEur))}</del>
+                </div>
+                <span class="pack-price-sub">${pk.items.length} pièces · hors frais de port</span>
+              </div>
+            </div>
+
+            <div class="pack-items-grid">
+              ${pk.items
+                .map(
+                  (it) => `
+                <a class="pack-item-tile" href="#/produit/${encodeURIComponent(it.slug)}">
+                  <div class="pack-item-thumb">
+                    ${
+                      it.image
+                        ? `<img src="${escapeHtml(it.image)}" alt="${escapeHtml(it.name)}" loading="lazy" decoding="async" />`
+                        : `<span class="pack-mini-ph">${escapeHtml(it.role)}</span>`
+                    }
+                  </div>
+                  <div class="pack-item-info">
+                    <span class="pack-item-role">${escapeHtml(it.role)}</span>
+                    <strong>${escapeHtml(it.name)}</strong>
+                    <span class="pack-item-unit">Seul : ${escapeHtml(formatEur(it.retailEur))}</span>
+                  </div>
+                </a>`
+                )
+                .join("")}
+            </div>
+
+            <div class="pack-tech-grid">
+              <div class="pack-tech-box is-ok">
+                <h3>Cohérence du pack</h3>
+                <ul>${(pk.coherence || []).map((c) => `<li>${ICONS.check}<span>${escapeHtml(c)}</span></li>`).join("")}</ul>
+              </div>
+              <div class="pack-tech-box is-warn">
+                <h3>Contrôles d’adaptation avant montage</h3>
+                <ul>${(pk.adaptChecks || []).map((c) => `<li><span>⚠</span><span>${escapeHtml(c)}</span></li>`).join("")}</ul>
+              </div>
+            </div>
+
+            ${localPackMarginHtml(pk)}
+          </article>`
+            )
+            .join("")}</div>`
+        : `<div class="empty">Aucun pack ne correspond à ce filtre.</div>`
+    }
+  `;
+
+  app.querySelectorAll("[data-pack-type]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.packFilter.type = btn.dataset.packType;
+      renderPacks();
+    });
+  });
+  app.querySelectorAll("[data-pack-tier]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.packFilter.tier = btn.dataset.packTier;
+      renderPacks();
+    });
+  });
+}
+
 function renderOccasionHomeSection() {
   const items = state.occasion?.items || [];
   const available = items.filter((i) => i.status !== "vendu");
-  const featured = (available.length ? available : items).slice(0, 3);
+  const featured = (available.length ? available : items).slice().sort(compareOccPriceAsc).slice(0, 3);
   return `
     <section class="occ-home-band" aria-label="Occasion Guyane française 973">
       <div class="occ-home-head">
@@ -2248,9 +2894,18 @@ function filteredOccasionItems() {
   });
 
   if (f.sort === "prix-asc") {
-    filtered.sort((a, b) => (a.priceEur || 0) - (b.priceEur || 0));
+    filtered.sort(compareOccPriceAsc);
   } else if (f.sort === "prix-desc") {
-    filtered.sort((a, b) => (b.priceEur || 0) - (a.priceEur || 0));
+    filtered.sort((a, b) => {
+      const av = occPriceValue(a);
+      const bv = occPriceValue(b);
+      const aMissing = !Number.isFinite(av);
+      const bMissing = !Number.isFinite(bv);
+      if (aMissing && bMissing) return String(a.title || "").localeCompare(String(b.title || ""), "fr");
+      if (aMissing) return 1;
+      if (bMissing) return -1;
+      return bv - av || String(a.title || "").localeCompare(String(b.title || ""), "fr");
+    });
   } else {
     filtered.sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")));
   }
@@ -2374,9 +3029,9 @@ function renderOccasionGuyane() {
           ${conditions.map((c) => `<option value="${escapeHtml(c)}"${f.condition === c ? " selected" : ""}>${escapeHtml(c)}</option>`).join("")}
         </select>
         <select id="occ-sort" aria-label="Trier par">
-          <option value="recent"${f.sort === "recent" ? " selected" : ""}>Plus récentes</option>
           <option value="prix-asc"${f.sort === "prix-asc" ? " selected" : ""}>Prix croissant</option>
           <option value="prix-desc"${f.sort === "prix-desc" ? " selected" : ""}>Prix décroissant</option>
+          <option value="recent"${f.sort === "recent" ? " selected" : ""}>Plus récentes</option>
         </select>
       </div>
       <div class="occ-filter-meta">
@@ -2447,7 +3102,7 @@ function renderOccasionGuyane() {
     renderOccasionGuyane();
   });
   app.querySelector("#occ-reset")?.addEventListener("click", () => {
-    state.occFilter = { city: "toutes", category: "toutes", condition: "tous", hideSold: false, sort: "recent", query: "" };
+    state.occFilter = { city: "toutes", category: "toutes", condition: "tous", hideSold: false, sort: "prix-asc", query: "" };
     renderOccasionGuyane();
   });
 
@@ -2512,7 +3167,10 @@ function renderOccasionDetail(slug) {
   }
   const st = occStatusInfo(item.status);
   const imgs = item.images || [];
-  const others = (state.occasion?.items || []).filter((i) => i.id !== item.id && i.status !== "vendu").slice(0, 3);
+  const others = (state.occasion?.items || [])
+    .filter((i) => i.id !== item.id && i.status !== "vendu")
+    .sort(compareOccPriceAsc)
+    .slice(0, 3);
   document.title = `${item.title} — Occasion Guyane 973 · SavagePartsShop`;
 
   app.innerHTML = `
@@ -2671,11 +3329,1021 @@ function resetListState() {
   state.brand = "toutes";
   state.vehicle = "tous";
   state.niche = "tous";
+  state.forkTier = "toutes";
   state.page = 1;
+}
+
+let activeStudio3D = null;
+
+function cleanupStudio3D() {
+  if (activeStudio3D) {
+    activeStudio3D.dispose();
+    activeStudio3D = null;
+  }
+}
+
+const STUDIO_SLOTS = [
+  { id: "fork", label: "Fourche avant", category: "amortisseurs-avant", zone: "fork", defaultColor: "gold" },
+  { id: "clamp", label: "Té de fourche", category: "tes-colonnes", zone: "fork", defaultColor: "black" },
+  { id: "disc", label: "Disque de frein", category: "disques", zone: "brake", defaultColor: "blue" },
+  { id: "caliper", label: "Étrier de frein", category: "etriers", zone: "brake", defaultColor: "red" },
+  { id: "hose", label: "Durite aviation", category: "durites", zone: "brake", defaultColor: "red" },
+  { id: "master", label: "Maître-cylindre", category: "maitres-cylindres", zone: "cockpit", defaultColor: "black" },
+  { id: "wheel", label: "Jante avant", category: "jantes", zone: "wheel", defaultColor: "titanium" },
+  { id: "shock", label: "Amortisseur arrière", category: "amortisseurs-arriere", zone: "shock", defaultColor: "gold" },
+];
+
+const STUDIO_PLATFORMS = [
+  { id: "yamaha-aerox-50", label: "Aerox / Nitro" },
+  { id: "mbk-booster-apres-2004", label: "Booster / BW’s" },
+  { id: "yamaha-jog-rr", label: "Jog R/RR · Mach G" },
+  { id: "mbk-stunt-yamaha-slider", label: "Stunt / Slider" },
+];
+
+const STUDIO_PHOTO_MODELS = {
+  "yamaha-jog-rr": {
+    id: "yamaha-jog-rr",
+    label: "Yamaha Jog RR (VR46)",
+    shortLabel: "Jog RR · Photo HD",
+    ready: true,
+    defaultConfig: "pack-haut",
+    configs: [
+      {
+        id: "stock",
+        label: "Origine (OEM)",
+        shortLabel: "Origine",
+        tier: "origine",
+        tierLabel: "Référence OEM",
+        image: "img/studio/jog-rr-stock.jpg?v=77",
+        packId: null,
+        extraIds: [],
+        summary:
+          "Scooter en configuration d’origine avant préparation : fourche télescopique fine, petit disque acier fixe, étrier axial OEM et jante 5 branches grise.",
+      },
+      {
+        id: "pack-milieu",
+        label: "Pack Milieu — BiBoshi GS5 Pro & RZMA",
+        shortLabel: "Pack Milieu",
+        tier: "milieu",
+        tierLabel: "Milieu de gamme",
+        image: "img/studio/jog-rr-pack-milieu.jpg?v=77",
+        packId: "pack-train-avant-milieu-biboshi",
+        extraIds: ["jiaye-jante-y-12", "biboshi-rs2"],
+        summary:
+          "Fourche inversée 33 mm bronze/noir + té 33 mm, disque 220 mm, étrier CNC 84 mm, durite aviation et maître-cylindre RZMA C12.",
+      },
+      {
+        id: "pack-haut",
+        label: "Pack Haut de gamme — BiBoshi GS8 46 mm & RZMA",
+        shortLabel: "Pack Haut de gamme",
+        tier: "haut",
+        tierLabel: "Haut de gamme",
+        image: "img/studio/jog-rr-pack-haut.jpg?v=77",
+        packId: "pack-train-avant-haut-gs8-rzma",
+        extraIds: ["ak-jante-starry", "bzuk-uf1"],
+        summary:
+          "Grosse fourche inversée 46 mm dorée à bonbonnes + té CNC BiBoshi 46 mm, disque 220 mm, étrier piste RZMA G-M607 et maître-cylindre radial RZMA GT02.",
+      },
+    ],
+    zones: [
+      {
+        id: "global",
+        label: "Vue 3/4 globale",
+        short: "Vue globale",
+        image: null,
+        categories: [],
+        caption: "Vue studio 3/4 complète : cliquez sur un point lumineux du scooter pour zoomer en macro HD, ou activez le comparateur Avant / Après.",
+      },
+      {
+        id: "front",
+        label: "Train avant & freinage",
+        short: "Fourche · Disque 220 · Étrier",
+        image: "img/studio/jog-rr-zoom-front.jpg?v=77",
+        x: 72,
+        y: 69,
+        categories: ["amortisseurs-avant", "tes-colonnes", "disques", "etriers", "jantes"],
+        caption:
+          "Macro HD train avant : fourche inversée CNC à bonbonne, disque semi-flottant 220 mm œillets bleus, étrier radial 4 pistons, durite aviation et jante forgée 12 pouces.",
+      },
+      {
+        id: "cockpit",
+        label: "Poste de pilotage",
+        short: "Maître-cylindre & levier",
+        image: "img/studio/jog-rr-zoom-cockpit.jpg?v=77",
+        x: 53,
+        y: 26,
+        categories: ["maitres-cylindres", "durites"],
+        caption:
+          "Macro HD poste de pilotage : maître-cylindre radial CNC avec bocal fumé déporté, levier réglable anodisé et raccord banjo sur durite tressée rouge.",
+      },
+      {
+        id: "rear",
+        label: "Suspension arrière",
+        short: "Amortisseur bonbonne",
+        image: "img/studio/jog-rr-zoom-rear.jpg?v=77",
+        x: 29,
+        y: 60,
+        categories: ["amortisseurs-arriere"],
+        caption:
+          "Macro HD train arrière : amortisseur hydraulique à bonbonne gaz séparée dorée, bagues de précharge anodisées rouge et chape CNC sur carter Minarelli horizontal.",
+      },
+    ],
+  },
+  "yamaha-aerox-50": { id: "yamaha-aerox-50", label: "Yamaha Aerox / MBK Nitro", shortLabel: "Aerox / Nitro", ready: false },
+  "mbk-booster-apres-2004": { id: "mbk-booster-apres-2004", label: "MBK Booster / BW’s", shortLabel: "Booster / BW’s", ready: false },
+  "mbk-stunt-yamaha-slider": { id: "mbk-stunt-yamaha-slider", label: "MBK Stunt / Slider", shortLabel: "Stunt / Slider", ready: false },
+};
+
+async function renderStudio3D() {
+  cleanupStudio3D();
+  document.title = "Studio Photo HD & 3D Configurateur — SavagePartsShop";
+
+  const packs = (state.packs?.packs || []).slice().sort((a, b) => a.packPriceEur - b.packPriceEur);
+  const packById = Object.fromEntries(packs.map((pk) => [pk.id, pk]));
+  const prodById = Object.fromEntries(state.data.products.map((p) => [p.id, p]));
+
+  const viewState = {
+    mode: "photo", // "photo" | "webgl"
+    photoModelId: "yamaha-jog-rr",
+    photoConfigId: "pack-haut",
+    photoZoneId: "global",
+    compareActive: false,
+    comparePct: 52,
+    showPins: true,
+  };
+
+  // Preload photorealistic studio images so transitions & slider are instantaneous
+  Object.values(STUDIO_PHOTO_MODELS).forEach((m) => {
+    if (!m.ready) return;
+    m.configs.forEach((c) => {
+      const img = new Image();
+      img.src = c.image;
+    });
+    m.zones.forEach((z) => {
+      if (z.image) {
+        const img = new Image();
+        img.src = z.image;
+      }
+    });
+  });
+
+  app.innerHTML = `
+    ${crumb([{ href: "#/", label: "Accueil" }, { label: "Studio Configurateur" }])}
+
+    <div class="studio-header">
+      <div>
+        <span class="studio-eyebrow" id="studio-mode-eyebrow">STUDIO PHOTO HD · RENDU PHOTORÉALISTE SUR MESURE</span>
+        <h1>Studio Configurateur — Visualisez vos pièces sur votre scooter</h1>
+        <p id="studio-mode-desc">Comparez le scooter d’origine face aux packs préparés avec le curseur Avant/Après, zoomez en macro HD sur chaque zone (train avant, poste de pilotage, amortisseur) et consultez les prix Packs &amp; cotes d’adaptation.</p>
+      </div>
+      <div class="studio-mode-switch" role="tablist" aria-label="Mode du Studio Configurateur">
+        <button type="button" role="tab" class="studio-mode-tab active" data-studio-mode="photo" aria-selected="true">
+          <strong>Studio Photo HD</strong>
+          <span>Rendu photoréaliste</span>
+        </button>
+        <button type="button" role="tab" class="studio-mode-tab" data-studio-mode="webgl" aria-selected="false">
+          <strong>Vue 3D 360°</strong>
+          <span>WebGL interactif</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="studio-body"></div>
+  `;
+
+  const bodyEl = document.getElementById("studio-body");
+  const eyebrowEl = document.getElementById("studio-mode-eyebrow");
+  const descEl = document.getElementById("studio-mode-desc");
+
+  function renderPhotoStudio() {
+    cleanupStudio3D();
+    if (!bodyEl) return;
+    if (eyebrowEl) eyebrowEl.textContent = "STUDIO PHOTO HD · RENDU PHOTORÉALISTE SUR MESURE";
+    if (descEl) {
+      descEl.textContent =
+        "Comparez le scooter d’origine face aux packs préparés avec le curseur Avant/Après, zoomez en macro HD sur chaque zone (train avant, poste de pilotage, amortisseur) et consultez les prix Packs & cotes d’adaptation.";
+    }
+
+    const model = STUDIO_PHOTO_MODELS[viewState.photoModelId] || STUDIO_PHOTO_MODELS["yamaha-jog-rr"];
+    const activeCfg = model.ready
+      ? model.configs.find((c) => c.id === viewState.photoConfigId) || model.configs[model.configs.length - 1]
+      : null;
+    const stockCfg = model.ready ? model.configs.find((c) => c.id === "stock") : null;
+    const activeZone = model.ready
+      ? model.zones.find((z) => z.id === viewState.photoZoneId) || model.zones[0]
+      : null;
+    const activePack = activeCfg?.packId ? packById[activeCfg.packId] || null : null;
+    const isZoom = Boolean(activeZone && activeZone.id !== "global" && activeZone.image);
+    const canCompare = Boolean(model.ready && !isZoom && activeCfg && activeCfg.id !== "stock" && stockCfg);
+    const showCompare = Boolean(canCompare && viewState.compareActive);
+
+    const modelPillsHtml = Object.values(STUDIO_PHOTO_MODELS)
+      .map(
+        (m) => `
+        <button type="button" class="studio-pill${m.id === model.id ? " active" : ""}${m.ready ? "" : " is-upcoming"}" data-photo-model="${m.id}">
+          ${escapeHtml(m.shortLabel)}${m.ready ? "" : " · Bientôt"}
+        </button>`
+      )
+      .join("");
+
+    if (!model.ready) {
+      bodyEl.innerHTML = `
+        <div class="studio-photo-upcoming">
+          <div class="studio-overlay-top">
+            <div class="studio-platforms" role="group" aria-label="Choisir un scooter">${modelPillsHtml}</div>
+          </div>
+          <div class="studio-upcoming-inner">
+            <span class="studio-eyebrow">SHOOTING STUDIO HD EN PRÉPARATION</span>
+            <h2>${escapeHtml(model.label)} — Rendus Photo HD bientôt disponibles</h2>
+            <p>Le shooting photoréaliste (Origine + Pack Milieu + Pack Haut + 3 zooms macro) est déjà live sur le <strong>Yamaha Jog RR</strong>. En attendant les clichés studio de ce modèle, vous pouvez consulter ses cotes et pièces compatibles ou l’ouvrir dans la Vue 3D 360°.</p>
+            <div class="studio-upcoming-actions">
+              <button type="button" class="studio-home-btn" data-back-jog>Revenir au Jog RR (Photo HD)</button>
+              <button type="button" class="studio-tool-btn" data-open-webgl-platform="${model.id}">Ouvrir en Vue 3D 360°</button>
+              <a class="studio-tool-btn" href="#/vehicule/${encodeURIComponent(model.id)}">Voir les cotes &amp; pièces compatibles</a>
+            </div>
+          </div>
+        </div>
+      `;
+      bodyEl.querySelectorAll("[data-photo-model]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          viewState.photoModelId = btn.dataset.photoModel;
+          renderPhotoStudio();
+        });
+      });
+      bodyEl.querySelector("[data-back-jog]")?.addEventListener("click", () => {
+        viewState.photoModelId = "yamaha-jog-rr";
+        renderPhotoStudio();
+      });
+      bodyEl.querySelector("[data-open-webgl-platform]")?.addEventListener("click", (e) => {
+        const pl = e.currentTarget.dataset.openWebglPlatform;
+        switchMode("webgl", pl);
+      });
+      return;
+    }
+
+    // Build equipped items list for sidebar
+    const packItems = activePack
+      ? activePack.items
+          .map((it) => {
+            const prod = prodById[it.id];
+            return prod ? { role: it.role, prod, isOptional: false } : null;
+          })
+          .filter(Boolean)
+      : [];
+
+    const extraItems = (activeCfg.extraIds || [])
+      .map((id) => {
+        const prod = prodById[id];
+        if (!prod) return null;
+        const role = prod.category === "amortisseurs-arriere" ? "Option arrière (visible en zoom)" : "Option jante forgée 12\"";
+        return { role, prod, isOptional: true };
+      })
+      .filter(Boolean);
+
+    const highlightedCats = new Set(activeZone.categories || []);
+
+    const renderItemRow = ({ role, prod, isOptional }) => {
+      const cEntry = resolveCompatEntry(prod, model.id);
+      const conf = cEntry ? normalizeConfidence(cEntry.confidence) : "hors";
+      const confLabel = nicheShort(conf);
+      const thumb = galleryImages(prod)[0];
+      const isHighlight = highlightedCats.size > 0 && highlightedCats.has(prod.category);
+      return `
+        <li class="photo-part-item${isHighlight ? " is-zone-match" : ""}${isOptional ? " is-optional" : ""}">
+          <a href="#/produit/${encodeURIComponent(prod.slug)}">
+            <span class="photo-part-thumb">
+              ${thumb ? `<img src="${thumb.src}" alt="${escapeHtml(prod.name)}" loading="lazy" decoding="async" />` : ""}
+            </span>
+            <span class="photo-part-meta">
+              <small>${escapeHtml(role)}</small>
+              <strong>${escapeHtml(prod.name)}</strong>
+              <span class="photo-part-sub">
+                <em class="card-status ${conf}">${escapeHtml(confLabel)}</em>
+                <span>${escapeHtml(prod.price?.headline || "Sur devis")}</span>
+              </span>
+            </span>
+          </a>
+        </li>`;
+    };
+
+    // Private local margin breakdown for active pack
+    const localMarginHtml = activePack ? localPackMarginHtml(activePack) : "";
+
+    const hotspotsHtml =
+      !isZoom && !showCompare && viewState.showPins
+        ? model.zones
+            .filter((z) => z.id !== "global")
+            .map(
+              (z) => `
+              <button
+                type="button"
+                class="studio-pin"
+                style="left:${z.x}%;top:${z.y}%"
+                data-photo-zone="${z.id}"
+                aria-label="Zoomer sur ${escapeHtml(z.label)}"
+              >
+                <span class="studio-pin-plus" aria-hidden="true">+</span>
+                <span class="studio-pin-tip" role="tooltip">
+                  <strong>${escapeHtml(z.label)}</strong>
+                  <small>${escapeHtml(z.short)}</small>
+                </span>
+              </button>`
+            )
+            .join("")
+        : "";
+
+    const stageMediaHtml = showCompare
+      ? `
+        <div class="photo-square-frame">
+          <div class="photo-compare-wrap" id="photo-compare-wrap" style="--split:${viewState.comparePct}%">
+            <img class="photo-stage-img photo-img-after" src="${activeCfg.image}" alt="${escapeHtml(model.label + " — " + activeCfg.label)}" decoding="async" />
+            <img class="photo-stage-img photo-img-before" src="${stockCfg.image}" alt="${escapeHtml(model.label + " — Origine OEM")}" decoding="async" />
+            <span class="compare-tag compare-tag-left">ORIGINE OEM</span>
+            <span class="compare-tag compare-tag-right">${escapeHtml(activeCfg.shortLabel.toUpperCase())}</span>
+            <div class="compare-divider" aria-hidden="true">
+              <span class="compare-knob">⇄</span>
+            </div>
+            <input
+              type="range"
+              class="compare-range"
+              id="photo-compare-range"
+              min="0"
+              max="100"
+              value="${viewState.comparePct}"
+              aria-label="Glisser pour comparer Origine et Pack équipé"
+            />
+          </div>
+        </div>
+      `
+      : `
+        <div class="photo-square-frame">
+          <div class="photo-single-wrap${isZoom ? " is-zoom-view" : ""}">
+            <img
+              class="photo-stage-img photo-stage-enter"
+              src="${isZoom ? activeZone.image : activeCfg.image}"
+              alt="${escapeHtml(model.label + " — " + (isZoom ? activeZone.label : activeCfg.label))}"
+              decoding="async"
+            />
+            ${hotspotsHtml}
+          </div>
+        </div>
+        ${
+          isZoom
+            ? `<button type="button" class="photo-back-btn" data-photo-zone="global">← Retour vue globale</button>
+               <span class="photo-zoom-badge">MACRO HD · ${escapeHtml(activeZone.label.toUpperCase())}</span>`
+            : `<span class="photo-config-badge">${escapeHtml(activeCfg.shortLabel.toUpperCase())}${activePack ? ` · ${escapeHtml(formatEur(activePack.packPriceEur))}` : ""}</span>`
+        }
+      `;
+
+    bodyEl.innerHTML = `
+      <div class="studio-layout studio-photo-layout">
+        <div class="studio-stage-card studio-photo-card">
+          <div class="studio-overlay-top">
+            <div class="studio-platforms" role="group" aria-label="Choisir le scooter">${modelPillsHtml}</div>
+            <div class="studio-stage-tools">
+              ${
+                !isZoom && !showCompare
+                  ? `<button type="button" class="studio-tool-btn${viewState.showPins ? " active" : ""}" id="photo-pins-toggle" aria-pressed="${viewState.showPins ? "true" : "false"}">${viewState.showPins ? "◉ Repères" : "○ Repères masqués"}</button>`
+                  : ""
+              }
+              <button
+                type="button"
+                class="studio-tool-btn${showCompare ? " active" : ""}"
+                id="photo-compare-toggle"
+                aria-pressed="${showCompare ? "true" : "false"}"
+              >
+                ⇄ Avant / Après
+              </button>
+              ${
+                isZoom
+                  ? `<button type="button" class="studio-tool-btn" data-photo-zone="global">Vue globale</button>`
+                  : ""
+              }
+            </div>
+          </div>
+
+          <div class="studio-photo-stage">
+            ${stageMediaHtml}
+          </div>
+
+          <div class="studio-zoom-strip" role="group" aria-label="Choisir une vue ou un zoom macro HD">
+            ${model.zones
+              .map((z) => {
+                const thumbSrc = z.image || activeCfg.image;
+                const isAct = activeZone.id === z.id && !showCompare;
+                return `
+                  <button type="button" class="studio-zoom-thumb${isAct ? " active" : ""}" data-photo-zone="${z.id}">
+                    <img src="${thumbSrc}" alt="${escapeHtml(z.label)}" decoding="async" />
+                    <span>
+                      <strong>${escapeHtml(z.label)}</strong>
+                      <small>${escapeHtml(z.short)}</small>
+                    </span>
+                  </button>`;
+              })
+              .join("")}
+          </div>
+          <p class="photo-stage-caption">${escapeHtml(showCompare ? `Comparaison directe pixel-à-pixel : Yamaha Jog RR Origine OEM (gauche) vs ${activeCfg.label} (droite).` : isZoom ? activeZone.caption : activeCfg.summary)}</p>
+        </div>
+
+        <aside class="studio-sidebar">
+          <div class="studio-panel-section">
+            <h2>1. Choisir le niveau de préparation</h2>
+            <p class="studio-hint">Changez instantanément le train avant et le freinage sur la photo studio.</p>
+            <div class="photo-preset-list">
+              ${model.configs
+                .map((cfg) => {
+                  const pk = cfg.packId ? packById[cfg.packId] : null;
+                  const isAct = cfg.id === activeCfg.id;
+                  return `
+                    <button type="button" class="photo-preset-card${isAct ? " active" : ""}" data-photo-config="${cfg.id}">
+                      <img src="${cfg.image}" alt="${escapeHtml(cfg.shortLabel)}" decoding="async" />
+                      <span class="photo-preset-info">
+                        <span class="photo-preset-top">
+                          <span class="tier-chip tier-${cfg.tier}">${escapeHtml(cfg.tierLabel)}</span>
+                          ${pk ? `<span class="pack-save-pill">-${pk.savingsPct} %</span>` : ""}
+                        </span>
+                        <strong>${escapeHtml(cfg.label)}</strong>
+                        <span class="photo-preset-price">
+                          ${
+                            pk
+                              ? `<b>${escapeHtml(formatEur(pk.packPriceEur))}</b> <del>${escapeHtml(formatEur(pk.separateTotalEur))}</del> <em>(6 pièces)</em>`
+                              : `<b>0 €</b> <em>Base d’origine</em>`
+                          }
+                        </span>
+                      </span>
+                    </button>`;
+                })
+                .join("")}
+            </div>
+          </div>
+
+          <div class="studio-panel-section">
+            <h2>2. ${activePack ? `Pièces incluses dans ce Pack (${packItems.length})` : "Scooter en configuration d’origine"}</h2>
+            ${
+              activePack
+                ? `
+                  <p class="studio-hint">${highlightedCats.size ? `Les pièces visibles dans le zoom « ${escapeHtml(activeZone.label)} » sont surlignées ci-dessous.` : "Cliquez sur une pièce pour ouvrir sa fiche technique et son comparateur de cotes."}</p>
+                  <ul class="photo-parts-list">
+                    ${packItems.map(renderItemRow).join("")}
+                  </ul>
+                  ${
+                    extraItems.length
+                      ? `
+                        <div class="photo-extras-head">Compléments visibles sur les rendus studio (en option)</div>
+                        <ul class="photo-parts-list">
+                          ${extraItems.map(renderItemRow).join("")}
+                        </ul>`
+                      : ""
+                  }
+                `
+                : `
+                  <p class="studio-hint">Sélectionnez le <strong>Pack Milieu (699 €)</strong> ou le <strong>Pack Haut de gamme (1 149 €)</strong> ci-dessus pour voir la transformation complète et la liste des pièces adaptables.</p>
+                  <button type="button" class="studio-home-btn photo-quick-cta" data-photo-config="pack-haut">Comparer avec le Pack Haut de gamme →</button>
+                `
+            }
+          </div>
+
+          <div class="studio-panel-section studio-summary">
+            <h2>3. Tarif Pack &amp; cotes ${escapeHtml(model.label)}</h2>
+            ${
+              activePack
+                ? `
+                  <div class="studio-total-box">
+                    <div class="studio-total-price">
+                      <strong>${escapeHtml(formatEur(activePack.packPriceEur))}</strong>
+                      <del>${escapeHtml(formatEur(activePack.separateTotalEur))}</del>
+                      <span class="pack-save-pill">-${escapeHtml(formatEur(activePack.savingsEur))}</span>
+                    </div>
+                    <span class="studio-total-sub">Tarif Pack avantageux (-${activePack.savingsPct} %) · hors frais de livraison</span>
+                  </div>
+                  <div class="pack-tech-box is-warn photo-adapt-box">
+                    <h3>Points de contrôle sur cotes (Jog RR)</h3>
+                    <ul>
+                      ${activePack.adaptChecks.map((c) => `<li><span>!</span><span>${escapeHtml(c)}</span></li>`).join("")}
+                    </ul>
+                  </div>
+                  ${localMarginHtml}
+                `
+                : `
+                  <p class="studio-compat-note">Pièces d’adaptation sélectionnées sur cotes (hors origine constructeur). Chaque pièce du catalogue affiche ses cotes vérifiées et les mesures encore à contrôler.</p>
+                `
+            }
+            <div class="photo-summary-links">
+              <a class="studio-tool-btn" href="#/vehicule/${encodeURIComponent(model.id)}">Voir les cotes du Jog RR</a>
+              <a class="studio-tool-btn" href="#/packs">Voir les ${packs.length} Packs &amp; Kits</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    `;
+
+    // Bind model switchers
+    bodyEl.querySelectorAll("[data-photo-model]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        viewState.photoModelId = btn.dataset.photoModel;
+        renderPhotoStudio();
+      });
+    });
+
+    // Bind config preset buttons
+    bodyEl.querySelectorAll("[data-photo-config]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        viewState.photoConfigId = btn.dataset.photoConfig;
+        if (viewState.photoConfigId === "stock") viewState.compareActive = false;
+        viewState.photoZoneId = "global";
+        renderPhotoStudio();
+      });
+    });
+
+    // Bind zone buttons & hotspots
+    bodyEl.querySelectorAll("[data-photo-zone]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const zId = btn.dataset.photoZone;
+        viewState.photoZoneId = zId;
+        if (zId !== "global") viewState.compareActive = false;
+        renderPhotoStudio();
+      });
+    });
+
+    // Bind Pins toggle
+    bodyEl.querySelector("#photo-pins-toggle")?.addEventListener("click", () => {
+      viewState.showPins = !viewState.showPins;
+      renderPhotoStudio();
+    });
+
+    // Bind Before / After compare toggle
+    bodyEl.querySelector("#photo-compare-toggle")?.addEventListener("click", () => {
+      if (viewState.photoZoneId !== "global") viewState.photoZoneId = "global";
+      if (viewState.photoConfigId === "stock") {
+        viewState.photoConfigId = "pack-haut";
+        viewState.compareActive = true;
+      } else {
+        viewState.compareActive = !viewState.compareActive;
+      }
+      renderPhotoStudio();
+    });
+
+    // Bind Before / After split range slider (GPU-composited clip-path + transform)
+    const rangeEl = bodyEl.querySelector("#photo-compare-range");
+    const wrapEl = bodyEl.querySelector("#photo-compare-wrap");
+    if (rangeEl && wrapEl) {
+      const updateSplit = () => {
+        const v = Number(rangeEl.value);
+        viewState.comparePct = v;
+        wrapEl.style.setProperty("--split", `${v}%`);
+      };
+      rangeEl.addEventListener("input", updateSplit);
+    }
+  }
+
+  async function renderWebGLStudio(initialPlatform = "yamaha-aerox-50") {
+    cleanupStudio3D();
+    if (!bodyEl) return;
+    if (eyebrowEl) eyebrowEl.textContent = "STUDIO 3D TEMPS RÉEL · THREE.JS / WEBGL 360°";
+    if (descEl) {
+      descEl.textContent =
+        "Faites pivoter le scooter à 360°, zoomez par zone, changez les références et les anodisations CNC en direct. Architecture prête pour vos futurs modèles .glb.";
+    }
+
+    const studioState = {
+      platform: initialPlatform,
+      activeSlot: "fork",
+      activeZone: "global",
+      autoRotate: false,
+      matchedPackId: null,
+      selected: {
+        fork: "biboshi-gs5pro",
+        clamp: "jiaye-te-31-33",
+        disc: "vesr-v001",
+        caliper: "jiaye-etrier-1601939334293",
+        hose: "ak-durite",
+        master: "rzma-c12",
+        wheel: "ak-jante-starry",
+        shock: "biboshi-rs2",
+      },
+      colors: Object.fromEntries(STUDIO_SLOTS.map((s) => [s.id, s.defaultColor])),
+    };
+
+    const prodsByCat = {};
+    STUDIO_SLOTS.forEach((slot) => {
+      prodsByCat[slot.category] = state.data.products
+        .filter((p) => p.category === slot.category)
+        .slice()
+        .sort(comparePriceAsc);
+    });
+
+    bodyEl.innerHTML = `
+      <div class="studio-webgl-packbar">
+        <label for="studio-pack-select">Charger un Pack complet :</label>
+        <select id="studio-pack-select" class="ribbon-select">
+          <option value="">Configuration libre (personnalisée)</option>
+          ${packs
+            .map(
+              (pk) =>
+                `<option value="${escapeHtml(pk.id)}">${escapeHtml(pk.title)} — ${escapeHtml(formatEur(pk.packPriceEur))} (-${pk.savingsPct} %)</option>`
+            )
+            .join("")}
+        </select>
+      </div>
+
+      <div class="studio-layout">
+        <div class="studio-stage-card">
+          <div class="studio-overlay-top">
+            <div class="studio-platforms" role="group" aria-label="Choisir le scooter">
+              ${STUDIO_PLATFORMS.map(
+                (pl) =>
+                  `<button type="button" class="studio-pill${pl.id === studioState.platform ? " active" : ""}" data-studio-platform="${pl.id}">${escapeHtml(pl.label)}</button>`
+              ).join("")}
+            </div>
+            <div class="studio-stage-tools">
+              <button type="button" class="studio-tool-btn" id="studio-autorotate" aria-pressed="false">↻ Rotation 360°</button>
+              <button type="button" class="studio-tool-btn" id="studio-reset-cam">Réinitialiser vue</button>
+            </div>
+          </div>
+
+          <div class="studio-canvas-wrap" id="studio-canvas-wrap">
+            <div class="studio-loading">Initialisation du moteur 3D WebGL…</div>
+          </div>
+
+          <div class="studio-overlay-bottom">
+            <div class="studio-zones" id="studio-zones" role="group" aria-label="Zoomer sur une zone"></div>
+            <span class="studio-source-tag" id="studio-source-tag">Châssis 3D modulaire · Prêt pour .glb</span>
+          </div>
+        </div>
+
+        <aside class="studio-sidebar">
+          <div class="studio-panel-section">
+            <h2>1. Pièces &amp; zones du scooter</h2>
+            <p class="studio-hint">Cliquez sur une zone pour zoomer la caméra 3D et choisir la référence du catalogue.</p>
+            <div class="studio-slot-list" id="studio-slot-list"></div>
+          </div>
+
+          <div class="studio-panel-section">
+            <div class="studio-color-head">
+              <h2>2. Anodisation CNC (<span id="studio-active-slot-name">Fourche avant</span>)</h2>
+              <button type="button" class="studio-apply-all" id="studio-color-all">Appliquer à tout le kit</button>
+            </div>
+            <div class="studio-swatches" id="studio-swatches"></div>
+          </div>
+
+          <div class="studio-panel-section studio-summary" id="studio-summary"></div>
+        </aside>
+      </div>
+    `;
+
+    let studioMod;
+    try {
+      studioMod = await import("./studio3d.js?v=77");
+    } catch (err) {
+      const wrap = document.getElementById("studio-canvas-wrap");
+      if (wrap) {
+        wrap.innerHTML = `<div class="studio-loading">Impossible de charger Three.js (${escapeHtml(err?.message || "erreur réseau CDN")}). Vérifiez votre connexion internet et rechargez la page.</div>`;
+      }
+      return;
+    }
+
+    if (viewState.mode !== "webgl") return;
+    const { ScooterStudio3D, ANODIZE_PALETTE, CAMERA_ZONES } = studioMod;
+    const canvasWrap = document.getElementById("studio-canvas-wrap");
+    if (!canvasWrap) return;
+
+    const zonesEl = document.getElementById("studio-zones");
+    const swatchesEl = document.getElementById("studio-swatches");
+    const slotListEl = document.getElementById("studio-slot-list");
+    const summaryEl = document.getElementById("studio-summary");
+    const sourceTagEl = document.getElementById("studio-source-tag");
+    const activeSlotNameEl = document.getElementById("studio-active-slot-name");
+
+    function renderZones() {
+      if (!zonesEl) return;
+      zonesEl.innerHTML = Object.entries(CAMERA_ZONES)
+        .map(
+          ([id, z]) =>
+            `<button type="button" class="studio-zone-btn${studioState.activeZone === id ? " active" : ""}" data-studio-zone="${id}">${escapeHtml(z.label)}</button>`
+        )
+        .join("");
+      zonesEl.querySelectorAll("[data-studio-zone]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          studioState.activeZone = btn.dataset.studioZone;
+          studio.focusZone(studioState.activeZone);
+          renderZones();
+        });
+      });
+    }
+
+    function renderSwatches() {
+      if (!swatchesEl) return;
+      const currentSlot = STUDIO_SLOTS.find((s) => s.id === studioState.activeSlot) || STUDIO_SLOTS[0];
+      if (activeSlotNameEl) activeSlotNameEl.textContent = currentSlot.label;
+      const activeColor = studioState.colors[studioState.activeSlot];
+      swatchesEl.innerHTML = ANODIZE_PALETTE.map(
+        (c) => `
+        <button type="button" class="studio-swatch${activeColor === c.id ? " active" : ""}" data-studio-color="${c.id}" title="${escapeHtml(c.label)}">
+          <i style="background:${c.hex}"></i>
+          <span>${escapeHtml(c.label)}</span>
+        </button>`
+      ).join("");
+      swatchesEl.querySelectorAll("[data-studio-color]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cid = btn.dataset.studioColor;
+          studioState.colors[studioState.activeSlot] = cid;
+          studio.setColor(studioState.activeSlot, cid);
+          renderSwatches();
+        });
+      });
+    }
+
+    function renderSlotControls() {
+      if (!slotListEl) return;
+      slotListEl.innerHTML = STUDIO_SLOTS.map((slot) => {
+        const options = prodsByCat[slot.category] || [];
+        const selectedId = studioState.selected[slot.id] || "";
+        const isFocused = studioState.activeSlot === slot.id;
+        return `
+          <div class="studio-slot-row${isFocused ? " is-focused" : ""}" data-slot-card="${slot.id}">
+            <div class="studio-slot-top">
+              <button type="button" class="studio-slot-focus" data-focus-slot="${slot.id}">
+                <strong>${escapeHtml(slot.label)}</strong>
+                <span>Zoomer ↗</span>
+              </button>
+            </div>
+            <select class="ribbon-select studio-slot-select" data-slot-select="${slot.id}" aria-label="${escapeHtml(slot.label)}">
+              <option value="">Origine (non modifié)</option>
+              ${options
+                .map((p) => {
+                  const pr = p.price?.headline || "Sur devis";
+                  return `<option value="${escapeHtml(p.id)}"${selectedId === p.id ? " selected" : ""}>${escapeHtml(p.name)} — ${escapeHtml(pr)}</option>`;
+                })
+                .join("")}
+            </select>
+          </div>
+        `;
+      }).join("");
+
+      slotListEl.querySelectorAll("[data-focus-slot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sid = btn.dataset.focusSlot;
+          const slot = STUDIO_SLOTS.find((s) => s.id === sid);
+          studioState.activeSlot = sid;
+          if (slot) {
+            studioState.activeZone = slot.zone;
+            studio.focusZone(slot.zone);
+            renderZones();
+          }
+          renderSlotControls();
+          renderSwatches();
+        });
+      });
+
+      slotListEl.querySelectorAll("[data-slot-select]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const sid = sel.dataset.slotSelect;
+          const pid = sel.value || null;
+          studioState.selected[sid] = pid;
+          studioState.matchedPackId = null;
+          const packSel = document.getElementById("studio-pack-select");
+          if (packSel) packSel.value = "";
+          const slot = STUDIO_SLOTS.find((s) => s.id === sid);
+          studioState.activeSlot = sid;
+          const prod = pid ? prodById[pid] : null;
+          studio.setPart(sid, prod, true);
+          if (slot) {
+            studioState.activeZone = slot.zone;
+            studio.focusZone(slot.zone);
+            renderZones();
+          }
+          renderSlotControls();
+          renderSwatches();
+          renderSummary();
+        });
+      });
+    }
+
+    function renderSummary() {
+      if (!summaryEl) return;
+      const equipped = STUDIO_SLOTS.map((slot) => {
+        const pid = studioState.selected[slot.id];
+        const prod = pid ? prodById[pid] : null;
+        return prod ? { slot, prod } : null;
+      }).filter(Boolean);
+
+      let separateTotal = 0;
+      let missingPriceCount = 0;
+      let verifieCount = 0;
+      let partielCount = 0;
+      let confirmCount = 0;
+      let horsCount = 0;
+      let buyTotal = 0;
+      let allMarginMatched = true;
+
+      equipped.forEach(({ prod }) => {
+        const r = prod.price?.retailEur;
+        if (typeof r === "number" && Number.isFinite(r)) separateTotal += r;
+        else missingPriceCount += 1;
+
+        const cEntry = resolveCompatEntry(prod, studioState.platform);
+        const conf = cEntry ? normalizeConfidence(cEntry.confidence) : "hors";
+        if (conf === "verifie") verifieCount += 1;
+        else if (conf === "partiel") partielCount += 1;
+        else if (conf === "a_confirmer") confirmCount += 1;
+        else horsCount += 1;
+
+        if (IS_LOCAL_EDITOR && state.margins?.products) {
+          const pm = state.margins.products[prod.id];
+          if (pm?.matched && typeof pm.buyEur === "number") buyTotal += pm.buyEur;
+          else allMarginMatched = false;
+        }
+      });
+
+      const matchedPack = studioState.matchedPackId ? packById[studioState.matchedPackId] || null : null;
+
+      let finalPrice = separateTotal;
+      let savingsEur = 0;
+      let discountLabel = "";
+      if (matchedPack) {
+        finalPrice = matchedPack.packPriceEur;
+        savingsEur = matchedPack.savingsEur;
+        discountLabel = `Tarif Pack appliqué (-${matchedPack.savingsPct} %)`;
+      } else if (equipped.length >= 3 && separateTotal > 0) {
+        const raw = separateTotal * 0.91;
+        finalPrice = Math.max(19, Math.floor((raw - 9) / 10) * 10 + 9);
+        savingsEur = Math.round((separateTotal - finalPrice) * 100) / 100;
+        discountLabel = `Remise kit perso (${equipped.length} pièces)`;
+      }
+
+      let localMarginHtml = "";
+      if (IS_LOCAL_EDITOR && equipped.length && finalPrice > 0 && allMarginMatched) {
+        const urssaf = Math.round(finalPrice * 0.123 * 100) / 100;
+        const stripe = Math.round((finalPrice * 0.029 + 0.25) * 100) / 100;
+        const charges = Math.round((urssaf + stripe) * 100) / 100;
+        const net = Math.round((finalPrice - buyTotal - charges) * 100) / 100;
+        const netPct = Math.round((net / finalPrice) * 1000) / 10;
+        localMarginHtml = `
+          <div class="margin-panel pack-margin-panel" data-admin-only>
+            <div class="margin-panel-head"><strong>Marge de cette config (local privé)</strong></div>
+            <div class="margin-grid">
+              <div><span>Total achat Alibaba</span><strong>${fmtMoney2(buyTotal)}</strong></div>
+              <div><span>URSSAF + Stripe</span><strong>-${fmtMoney2(charges)}</strong></div>
+              <div class="margin-net-row"><span>Marge nette estimée</span><strong>+${fmtMoney2(net)} (${netPct} %)</strong></div>
+            </div>
+          </div>
+        `;
+      }
+
+      summaryEl.innerHTML = `
+        <h2>3. Récapitulatif de votre projet (${equipped.length} pièce${equipped.length > 1 ? "s" : ""})</h2>
+        <div class="studio-total-box">
+          <div class="studio-total-price">
+            <strong>${escapeHtml(formatEur(finalPrice))}</strong>
+            ${savingsEur > 0 ? `<del>${escapeHtml(formatEur(separateTotal))}</del><span class="pack-save-pill">-${escapeHtml(formatEur(savingsEur))}</span>` : ""}
+          </div>
+          <span class="studio-total-sub">${escapeHtml(discountLabel || "Prix pièces cumulées · hors frais de port")}${missingPriceCount ? ` · + ${missingPriceCount} sur devis` : ""}</span>
+        </div>
+
+        <div class="studio-compat-bar">
+          <span class="check-pill is-ok">${verifieCount} vérifiées</span>
+          <span class="check-pill is-warn">${partielCount} partielles</span>
+          <span class="check-pill is-adapt">${confirmCount} à confirmer</span>
+          ${horsCount ? `<span class="check-pill is-fail">${horsCount} hors cotes</span>` : ""}
+        </div>
+        <p class="studio-compat-note">Pièces d’adaptation sélectionnées sur cotes : cliquez sur une pièce ci-dessous pour vérifier le comparateur Produit ↔ Scooter avant commande.</p>
+
+        ${
+          equipped.length
+            ? `<ul class="studio-equipped-list">${equipped
+                .map(({ slot, prod }) => {
+                  const cEntry = resolveCompatEntry(prod, studioState.platform);
+                  const conf = cEntry ? normalizeConfidence(cEntry.confidence) : "hors";
+                  return `<li>
+                    <a href="#/produit/${encodeURIComponent(prod.slug)}">
+                      <span><small>${escapeHtml(slot.label)}</small><strong>${escapeHtml(prod.name)}</strong></span>
+                      <em class="card-status ${conf}">${escapeHtml(prod.price?.headline || "Sur devis")}</em>
+                    </a>
+                  </li>`;
+                })
+                .join("")}</ul>`
+            : `<p class="muted">Aucune pièce sélectionnée (scooter en configuration d’origine).</p>`
+        }
+        ${localMarginHtml}
+      `;
+    }
+
+    const studio = new ScooterStudio3D(canvasWrap, {
+      onZoneChange: (z) => {
+        studioState.activeZone = z;
+        renderZones();
+      },
+      onModelSourceChange: ({ mode, path }) => {
+        if (!sourceTagEl) return;
+        sourceTagEl.textContent =
+          mode === "glb"
+            ? `Modèle 3D réel chargé (${path})`
+            : "Châssis 3D modulaire · Déposez vos .glb dans models/scooters/";
+      },
+    });
+    activeStudio3D = studio;
+    if (initialPlatform !== "yamaha-aerox-50") {
+      studio.setPlatform(initialPlatform);
+    }
+
+    const applyStateTo3D = () => {
+      STUDIO_SLOTS.forEach((slot) => {
+        const pid = studioState.selected[slot.id];
+        const prod = pid ? prodById[pid] : null;
+        studio.colors[slot.id] = studioState.colors[slot.id];
+        studio.setPart(slot.id, prod, false);
+      });
+    };
+    setTimeout(applyStateTo3D, 120);
+
+    bodyEl.querySelectorAll("[data-studio-platform]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        studioState.platform = btn.dataset.studioPlatform;
+        bodyEl.querySelectorAll("[data-studio-platform]").forEach((b) => b.classList.toggle("active", b === btn));
+        await studio.setPlatform(studioState.platform);
+        applyStateTo3D();
+        renderSummary();
+      });
+    });
+
+    const autoBtn = document.getElementById("studio-autorotate");
+    autoBtn?.addEventListener("click", () => {
+      studioState.autoRotate = !studioState.autoRotate;
+      studio.setAutoRotate(studioState.autoRotate);
+      autoBtn.classList.toggle("active", studioState.autoRotate);
+      autoBtn.setAttribute("aria-pressed", String(studioState.autoRotate));
+    });
+    document.getElementById("studio-reset-cam")?.addEventListener("click", () => {
+      studio.focusZone("global");
+    });
+
+    document.getElementById("studio-color-all")?.addEventListener("click", () => {
+      const cid = studioState.colors[studioState.activeSlot];
+      STUDIO_SLOTS.forEach((s) => {
+        studioState.colors[s.id] = cid;
+      });
+      studio.setColor("all", cid);
+      renderSwatches();
+    });
+
+    document.getElementById("studio-pack-select")?.addEventListener("change", (e) => {
+      const pkId = e.target.value;
+      if (!pkId) {
+        studioState.matchedPackId = null;
+        renderSummary();
+        return;
+      }
+      const pk = packById[pkId];
+      if (!pk) return;
+      studioState.matchedPackId = pk.id;
+      STUDIO_SLOTS.forEach((s) => {
+        studioState.selected[s.id] = null;
+      });
+      const catToSlot = Object.fromEntries(STUDIO_SLOTS.map((s) => [s.category, s.id]));
+      pk.items.forEach((it) => {
+        const sid = catToSlot[it.category];
+        if (sid) studioState.selected[sid] = it.id;
+      });
+      STUDIO_SLOTS.forEach((s) => {
+        const pid = studioState.selected[s.id];
+        const prod = pid ? prodById[pid] : null;
+        studio.setPart(s.id, prod, true);
+      });
+      studio.focusZone(pk.type === "freinage" ? "brake" : pk.type === "fourche-te" ? "fork" : "global");
+      renderSlotControls();
+      renderSummary();
+    });
+
+    renderZones();
+    renderSlotControls();
+    renderSwatches();
+    renderSummary();
+  }
+
+  function switchMode(nextMode, initialWebglPlatform) {
+    viewState.mode = nextMode;
+    app.querySelectorAll("[data-studio-mode]").forEach((tab) => {
+      const isAct = tab.dataset.studioMode === nextMode;
+      tab.classList.toggle("active", isAct);
+      tab.setAttribute("aria-selected", String(isAct));
+    });
+    if (nextMode === "photo") renderPhotoStudio();
+    else renderWebGLStudio(initialWebglPlatform || "yamaha-aerox-50");
+  }
+
+  app.querySelectorAll("[data-studio-mode]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const m = tab.dataset.studioMode;
+      if (m !== viewState.mode) switchMode(m);
+    });
+  });
+
+  renderPhotoStudio();
 }
 
 function route() {
   cleanupHomeCarousel();
+  cleanupStudio3D();
   const hash = location.hash.replace(/^#/, "") || "/";
   const parts = hash.split("/").filter(Boolean);
   window.scrollTo(0, 0);
@@ -2719,6 +4387,7 @@ function route() {
     state.brand = "toutes";
     state.vehicle = "tous";
     state.niche = "tous";
+    state.forkTier = "toutes";
     state.page = 1;
     const cat = state.data.categories.find((c) => c.id === parts[1]);
     renderList(cat?.name || "Catégorie", cat?.blurb || "");
@@ -2733,6 +4402,16 @@ function route() {
     state.page = 1;
     const brand = state.data.brands.find((b) => b.id === state.brand);
     renderList(brand?.name || state.brand, brand?.blurb || "");
+    syncChrome();
+    return;
+  }
+  if (parts[0] === "packs") {
+    renderPacks();
+    syncChrome();
+    return;
+  }
+  if (parts[0] === "studio-3d") {
+    renderStudio3D();
     syncChrome();
     return;
   }
@@ -2755,15 +4434,25 @@ function route() {
 }
 
 async function boot() {
-  const [res, occRes] = await Promise.all([
-    fetch("data/products.json?v=66"),
-    fetch("data/occasion_guyane.json?v=66").catch(() => null),
+  const [res, occRes, packsRes, marginRes] = await Promise.all([
+    fetch("data/products.json?v=80"),
+    fetch("data/occasion_guyane.json?v=80").catch(() => null),
+    fetch("data/packs.json?v=80").catch(() => null),
+    IS_LOCAL_EDITOR ? fetch("data/margin_breakdown.json?v=80").catch(() => null) : Promise.resolve(null),
   ]);
   state.data = await res.json();
   if (occRes && occRes.ok) {
     state.occasion = await occRes.json();
   } else {
     state.occasion = { region: "Guyane française", department: "973", cities: [], categories: [], items: [] };
+  }
+  if (packsRes && packsRes.ok) {
+    state.packs = await packsRes.json();
+  } else {
+    state.packs = { title: "Packs & Kits", subtitle: "", types: [], packs: [] };
+  }
+  if (marginRes && marginRes.ok) {
+    state.margins = await marginRes.json();
   }
   fillChrome();
   selectToggle?.addEventListener("click", () => {

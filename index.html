@@ -7,11 +7,19 @@
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>SavagePartsShop — Pièces châssis &amp; freinage 50cc</title>
   <link rel="icon" type="image/png" href="img/favicon.png" />
-  <meta name="description" content="SavagePartsShop — Catalogue spécialisé suspensions, freinage et jantes pour Yamaha Aerox, MBK Nitro, Jog R/RR, Mach G, Booster, Stunt et Slider." />
+  <meta name="description" content="SavagePartsShop — Catalogue de pièces châssis, suspensions et freinage sélectionnées en adaptation dimensionnelle pour Yamaha Aerox, MBK Nitro, Jog R/RR, Mach G, Booster, Stunt et Slider." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=66" />
+  <link rel="stylesheet" href="styles.css?v=80" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#app">Aller au contenu</a>
@@ -20,11 +28,11 @@
     <div class="utility-bar">
       <div class="utility-inner">
         <div class="utility-info">
-          <span>Spécialiste châssis &amp; freinage 50cc</span>
+          <span>Adaptation châssis &amp; freinage 50cc</span>
           <i aria-hidden="true"></i>
-          <span>Cotes vérifiées par modèle</span>
+          <span>Sélection sur cotes (hors origine)</span>
           <i aria-hidden="true"></i>
-          <span>Garantie 1 an suspensions</span>
+          <span>Transparence des cotes manquantes</span>
         </div>
         <div class="header-tools" role="group" aria-label="Outils d’édition du catalogue">
           <button type="button" class="select-toggle" id="select-toggle" aria-pressed="false">Sélection</button>
@@ -72,27 +80,29 @@
       <a class="footer-brand-badge" href="#/" aria-label="SavagePartsShop — Retour à l’accueil">
         <img src="img/logo-savagepartsshop.png" alt="SavagePartsShop" width="520" height="164" loading="lazy" decoding="async" />
       </a>
-      <p class="footer-tagline">Pièces châssis, freinage et suspensions pour scooters 50cc — Yamaha &amp; MBK.</p>
+      <p class="footer-tagline">Pièces châssis, freinage et suspensions en adaptation dimensionnelle pour scooters 50cc — Yamaha &amp; MBK.</p>
     </div>
     <div class="footer-grid">
       <div>
         <h2>Catalogue</h2>
         <a href="#/produits">Toutes les références neuves</a>
-        <a href="#/vehicules">Nos scooters</a>
+        <a href="#/studio-3d">Studio Photo HD &amp; 3D (Configurateur)</a>
+        <a href="#/packs">Packs &amp; Kits à prix avantageux</a>
+        <a href="#/vehicules">Nos scooters &amp; cotes</a>
         <a href="#/occasion-guyane">Occasion Guyane (973)</a>
-        <a href="#/tri/retenue" data-admin-only>Tri interne</a>
+        <a href="#/tri/verifie" data-admin-only>Matrice cotes (interne)</a>
       </div>
       <div>
         <h2>Tarifs &amp; commandes</h2>
-        <p>Prix publics affichés en euros TTC, vendus à l’unité sans minimum de commande. Expédition suivie France métropolitaine et Outre-mer.</p>
+        <p>Prix publics affichés à l’unité en euros, hors frais de livraison (tarifs d’expédition calculés au panier selon destination France métropolitaine et Outre-mer).</p>
       </div>
       <div>
         <h2>Occasion Guyane (973)</h2>
         <p>Pièces d’occasion déjà disponibles sur place en Guyane française : contrôlées, sans délai d’import ni frais de douane, remise en main propre.</p>
       </div>
       <div>
-        <h2>Contrôle &amp; garantie</h2>
-        <p>Cotes vérifiées par plateforme (Aerox, Nitro, Booster, Stunt, Jog, F12). Garantie 1&nbsp;an sur les suspensions neuves compatibles.</p>
+        <h2>Méthode &amp; cotes</h2>
+        <p>Pièces d’adaptation sélectionnées sur cotes (hors origine constructeur). Chaque fiche distingue les cotes vérifiées, les cotes manquantes et les contrôles requis avant montage.</p>
       </div>
     </div>
   </footer>
@@ -127,6 +137,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=66"></script>
+  <script src="app.js?v=80"></script>
 </body>
 </html>

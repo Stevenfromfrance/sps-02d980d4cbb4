@@ -13,166 +13,26 @@
     "Mana"
   ],
   "categories": [
-    { "id": "suspensions", "name": "Fourches & amortisseurs" },
-    { "id": "freinage", "name": "Freinage" },
-    { "id": "jantes", "name": "Jantes & roues" },
-    { "id": "moteur", "name": "Moteur & transmission" },
-    { "id": "cycle", "name": "Partie cycle & carénages" }
-  ],
-  "items": [
     {
-      "id": "occ-973-001",
-      "slug": "etrier-radial-ak801-aerox-nitro-slm",
-      "title": "Étrier radial CNC 4 pistons AK801 — montage Aerox / Nitro",
-      "category": "freinage",
-      "scooter": "Yamaha Aerox / MBK Nitro",
-      "city": "Saint-Laurent-du-Maroni",
-      "priceEur": 95,
-      "condition": "Très bon état",
-      "grade": "A",
-      "status": "disponible",
-      "usage": "Environ 400 km · démonté propre",
-      "postedAt": "2026-12-24",
-      "description": "Étrier radial CNC 4 pistons démonté d’un Yamaha Aerox peu roulé. Pistons propres et libres, vis de purge intacte, filetage raccord banjo nickel. Idéal pour passer sur un freinage puissant immédiatement sans attendre une commande hors département.",
-      "checks": [
-        "Pistons non grippés et joints étanches",
-        "Filetages banjo et fixation contrôlés",
-        "Plaquettes restantes à environ 75 %"
-      ],
-      "defects": "Légères micro-traces de montage au niveau des vis de fixation (invisibles une fois posé).",
-      "specs": [
-        { "label": "Entraxe", "value": "82 mm radial" },
-        { "label": "Pistons", "value": "4 pistons CNC" },
-        { "label": "Remise", "value": "Main propre Saint-Laurent / envoi 973" }
-      ],
-      "images": [
-        { "src": "images/ak801/01.png", "alt": "Étrier radial CNC 4 pistons occasion Guyane" },
-        { "src": "images/ak801/02.jpg", "alt": "Vue latérale étrier AK801 occasion" },
-        { "src": "images/ak801/03.jpg", "alt": "Détail étrier AK801" }
-      ]
+      "id": "suspensions",
+      "name": "Fourches & amortisseurs"
     },
     {
-      "id": "occ-973-002",
-      "slug": "amortisseur-arriere-tv5-290-booster-stunt-cayenne",
-      "title": "Amortisseur arrière hydraulique TV5 — 290 mm (Booster / Stunt / Aerox)",
-      "category": "suspensions",
-      "scooter": "MBK Booster / Stunt / Slider",
-      "city": "Cayenne",
-      "priceEur": 135,
-      "condition": "Comme neuf",
-      "grade": "A+",
-      "status": "disponible",
-      "usage": "Monté pour essai uniquement (< 50 km)",
-      "postedAt": "2026-12-22",
-      "description": "Amortisseur arrière 290 mm avec réglage de précontrainte. Monté quelques jours puis remplacé par un modèle plus court suite changement de projet. Zéro fuite hydraulique, silentblocs neufs, ressort sans éclat de peinture.",
-      "checks": [
-        "Tige parfaitement lisse, zéro fuite d’huile",
-        "Bagues et silentblocs sans jeu",
-        "Bague de réglage précontrainte fluide"
-      ],
-      "defects": "Aucun défaut constaté.",
-      "specs": [
-        { "label": "Entraxe", "value": "290 mm" },
-        { "label": "Réglage", "value": "Précontrainte ressort" },
-        { "label": "Remise", "value": "Main propre Cayenne / Matoury / Kourou" }
-      ],
-      "images": [
-        { "src": "images/ak-tv5-290/01.jpg", "alt": "Amortisseur arrière 290 mm occasion Cayenne" },
-        { "src": "images/ak-tv5-290/02.jpg", "alt": "Vue ressort amortisseur TV5" },
-        { "src": "images/ak-tv5-290/03.jpg", "alt": "Fixation amortisseur TV5" }
-      ]
+      "id": "freinage",
+      "name": "Freinage"
     },
     {
-      "id": "occ-973-003",
-      "slug": "maitre-cylindre-radial-rcz9-jog-aerox-slm",
-      "title": "Maître-cylindre radial CNC RCZ9 — levier réglable",
-      "category": "freinage",
-      "scooter": "Universel 50cc (guidon 22 mm)",
-      "city": "Saint-Laurent-du-Maroni",
-      "priceEur": 89,
-      "condition": "Très bon état",
-      "grade": "A",
-      "status": "disponible",
-      "usage": "Utilisé 3 mois sur Yamaha Jog RR",
-      "postedAt": "2026-12-20",
-      "description": "Maître-cylindre radial complet avec levier réglable et contacteur de feu stop. Pression franche au levier, idéal pour upgrader un étrier 4 pistons ou un disque 220 mm sur Jog, Mach G, Aerox ou Booster.",
-      "checks": [
-        "Piston et coupelles testés en pression",
-        "Molette de garde levier fonctionnelle",
-        "Bride guidon 22 mm complète avec vis"
-      ],
-      "defects": "Très légère marque au bout du levier (voir photo), strictement esthétique.",
-      "specs": [
-        { "label": "Montage", "value": "Guidon Ø 22 mm" },
-        { "label": "Type", "value": "Radial CNC réglable" },
-        { "label": "Remise", "value": "Main propre Saint-Laurent / axe Kourou-Cayenne" }
-      ],
-      "images": [
-        { "src": "images/ak-rcz9/01.jpg", "alt": "Maître-cylindre radial RCZ9 occasion Guyane" },
-        { "src": "images/ak-rcz9/02.jpg", "alt": "Levier maître-cylindre RCZ9" },
-        { "src": "images/ak-rcz9/03.jpg", "alt": "Vue arrière maître-cylindre RCZ9" }
-      ]
+      "id": "jantes",
+      "name": "Jantes & roues"
     },
     {
-      "id": "occ-973-004",
-      "slug": "jante-12-pouces-alu-couvercle-kourou",
-      "title": "Jante aluminium CNC 12 pouces — finition couvercle",
-      "category": "jantes",
-      "scooter": "Yamaha Aerox / Jog / F12 (à vérifier selon moyeu)",
-      "city": "Kourou",
-      "priceEur": 165,
-      "condition": "Bon état",
-      "grade": "B",
-      "status": "disponible",
-      "usage": "1 saison · jante droite sans voile",
-      "postedAt": "2026-12-18",
-      "description": "Jante avant 12 pouces en alliage d’aluminium usiné. Contrôlée sur axe : aucun voile ni plat sur le rebord. Disponible de suite à Kourou sans attendre de livraison maritime ou aérienne.",
-      "checks": [
-        "Absence de voile vérifiée",
-        "Portées de roulements et disque propres",
-        "Rebords de jante non fissurés"
-      ],
-      "defects": "Quelques traces légères de démontage pneu sur la tranche extérieure.",
-      "specs": [
-        { "label": "Diamètre", "value": "12 pouces" },
-        { "label": "Matériau", "value": "Alliage aluminium" },
-        { "label": "Remise", "value": "Main propre Kourou / Cayenne" }
-      ],
-      "images": [
-        { "src": "images/ak-jante-couvercle/01.jpg", "alt": "Jante aluminium 12 pouces occasion Kourou" },
-        { "src": "images/ak-jante-couvercle/02.jpg", "alt": "Profil jante 12 pouces" },
-        { "src": "images/ak-jante-couvercle/03.png", "alt": "Détail moyeu jante 12 pouces" }
-      ]
+      "id": "moteur",
+      "name": "Moteur & transmission"
     },
     {
-      "id": "occ-973-005",
-      "slug": "disque-frein-220mm-vesr-v001-matoury",
-      "title": "Disque de frein ventilé VESR V001 — 220 mm",
-      "category": "freinage",
-      "scooter": "Yamaha Jog R / RR / Mach G / Aerox",
-      "city": "Matoury",
-      "priceEur": 55,
-      "condition": "Comme neuf",
-      "grade": "A+",
-      "status": "disponible",
-      "usage": "Moins de 150 km · épaisseur d’origine",
-      "postedAt": "2026-12-15",
-      "description": "Disque de frein 220 mm quasi neuf, aucune usure de piste ni bleuissement. Vendu suite passage en kit disque 260 mm oversize.",
-      "checks": [
-        "Piste parfaitement plane, zéro voile",
-        "Épaisseur quasi nominale",
-        "Perçages de fixation propres"
-      ],
-      "defects": "Traces superficielles de rodage plaquettes sur la piste.",
-      "specs": [
-        { "label": "Diamètre", "value": "220 mm" },
-        { "label": "État piste", "value": "95 % neuf" },
-        { "label": "Remise", "value": "Main propre Matoury / Cayenne" }
-      ],
-      "images": [
-        { "src": "images/vesr-v001/01.png", "alt": "Disque de frein 220 mm occasion Matoury" },
-        { "src": "images/vesr-v001/02.png", "alt": "Détail piste disque 220 mm" }
-      ]
+      "id": "cycle",
+      "name": "Partie cycle & carénages"
     }
-  ]
+  ],
+  "items": []
 }
